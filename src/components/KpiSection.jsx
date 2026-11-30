@@ -3,6 +3,11 @@ import { loadSnapshot, runCollect } from '../lib/store.js';
 import { STATUS_META, templateById } from '../lib/kpis.js';
 import { Confirm } from './ui.jsx';
 import { KpiChart } from './Charts.jsx';
+import {
+  DndContext, closestCenter, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, DragOverlay,
+} from '@dnd-kit/core';
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import KpiModal from './KpiModal.jsx';
 
 const RUN_TEXT = {
@@ -76,7 +81,32 @@ export default function KpiSection({ project, api }) {
     }
   }, [api]);
 
-  const kpis = project.kpis || [];
+  // Manual order: shown immediately, saved to the project file (same order on every device).
+  const [localOrder, setLocalOrder] = useState(null);
+  const [dragId, setDragId] = useState(null);
+  const savedOrder = (project.kpis || []).map((k) => k.id).join('|');
+  useEffect(() => { setLocalOrder(null); }, [savedOrder]);
+  const kpis = localOrder
+    ? localOrder.map((id) => (project.kpis || []).find((k) => k.id === id)).filter(Boolean)
+    : project.kpis || [];
+  const sensors = useSensors(
+    useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }),
+    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+  );
+  const onDragEnd = async ({ active, over }) => {
+    setDragId(null);
+    if (!over || active.id === over.id) return;
+    const ids = kpis.map((k) => k.id);
+    const next = arrayMove(ids, ids.indexOf(active.id), ids.indexOf(over.id));
+    setLocalOrder(next);
+    const p = latest.current;
+    try {
+      await api.save({ ...p, kpis: next.map((id) => p.kpis.find((k) => k.id === id)).filter(Boolean) }, null);
+    } catch {
+      setLocalOrder(null); // save failed — back to the stored order (the error toast explains)
+    }
+  };
   const results = new Map((snap.data?.kpis || []).map((r) => [r.id, r]));
   const running = run && !run.error;
 
@@ -131,23 +161,42 @@ export default function KpiSection({ project, api }) {
           <button className="btn" onClick={() => setModal('new')}>Add the first KPI</button>
         </div>
       ) : (
-        <div className="kpi-list">
-          {kpis.map((k) => (
-            <KpiCard
-              key={k.id}
-              kpi={k}
-              result={results.get(k.id)}
-              stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
-              loading={snap.loading}
-              dim={running}
-              open={open.includes(k.id)}
-              view={view}
-              onToggle={() => toggle(k.id)}
-              onEdit={() => setModal(k)}
-              onRemove={() => setRemoving(k)}
-            />
-          ))}
-        </div>
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragStart={({ active }) => setDragId(active.id)}
+          onDragCancel={() => setDragId(null)}
+          onDragEnd={onDragEnd}
+          accessibility={{
+            screenReaderInstructions: { draggable: 'To move a KPI, press Space, use the arrow keys, then press Space again to drop it or Escape to cancel.' },
+          }}
+        >
+          <SortableContext items={kpis.map((k) => k.id)} strategy={rectSortingStrategy}>
+            <div className="kpi-list">
+              {kpis.map((k) => (
+                <SortableKpi
+                  key={k.id}
+                  kpi={k}
+                  result={results.get(k.id)}
+                  stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
+                  loading={snap.loading}
+                  dim={running}
+                  open={open.includes(k.id)}
+                  view={view}
+                  onToggle={() => toggle(k.id)}
+                  onEdit={() => setModal(k)}
+                  onRemove={() => setRemoving(k)}
+                />
+              ))}
+            </div>
+          </SortableContext>
+          <DragOverlay dropAnimation={{ duration: 160, easing: 'ease-out' }}>
+            {dragId ? (() => {
+              const k = kpis.find((x) => x.id === dragId);
+              return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} result={results.get(k.id)} view={view} /></div> : null;
+            })() : null}
+          </DragOverlay>
+        </DndContext>
       )}
 
       {modal && (
@@ -177,12 +226,13 @@ const fmtUnit = (h) => (!h?.unit ? '' : h.unit === '%' ? '%' : ` ${h.unit}`);
 
 const pickView = (result, view) => (result?.views ? { ...result, ...result.views[view] } : result);
 
-function KpiTile({ kpi, result: raw, view, stale, loading, dim, onToggle }) {
+function KpiTile({ kpi, result: raw, view, stale, loading, dim, onToggle, grip }) {
   const result = pickView(raw, view);
   const st = result ? STATUS_META[result.status] || STATUS_META.none : null;
   const h = result?.headline;
   return (
     <article className={`card kpi-card kpi-tile status-${result?.status || 'none'} ${dim ? 'is-dim' : ''}`}>
+      {grip}
       <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${st ? `, ${st.label}` : ''}. Show details`}>
         <span className="kpi-tile-top">
           <span className="kpi-tile-name">{kpi.name}</span>
@@ -211,12 +261,39 @@ function KpiTile({ kpi, result: raw, view, stale, loading, dim, onToggle }) {
   );
 }
 
+function SortableKpi(props) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: props.kpi.id });
+  const style = { transform: CSS.Translate.toString(transform), transition };
+  const grip = (
+    <span
+      ref={setActivatorNodeRef}
+      className="kpi-grip"
+      {...attributes}
+      {...listeners}
+      aria-label={`Move ${props.kpi.name}`}
+      title="Drag to reorder"
+      onClick={(e) => e.stopPropagation()}
+    >⠿</span>
+  );
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      className={`kpi-sortable ${props.open ? 'is-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
+      // a collapsed tile can be dragged anywhere (a short click still opens it); an open card only by its grip
+      {...(props.open ? {} : listeners)}
+    >
+      <KpiCard {...props} grip={grip} />
+    </div>
+  );
+}
+
 function KpiCard(props) {
   if (!props.open) return <KpiTile {...props} />;
   return <KpiFull {...props} />;
 }
 
-function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove }) {
+function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip }) {
   const result = pickView(raw, view);
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
   const tpl = templateById('peopleos', kpi.template);
@@ -226,6 +303,7 @@ function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit
   return (
     <article className={`card kpi-card is-open ${dim ? 'is-dim' : ''}`}>
       <header className="kpi-head">
+        {grip}
         <button className="kpi-title kpi-title-btn" onClick={onToggle} aria-expanded="true" title="Collapse">
           <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> {kpi.name}</h3>
           <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>

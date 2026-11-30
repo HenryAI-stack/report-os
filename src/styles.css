@@ -547,3 +547,26 @@ select.input { cursor: pointer; }
 .segmented button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .kpi-tile-sub { font-size: 12px; color: var(--text-3); margin-top: -4px; }
 .kpi-chart-title { margin-bottom: 6px; }
+
+/* ---------- drag to reorder ---------- */
+.kpi-sortable { position: relative; min-width: 0; touch-action: manipulation; }
+.kpi-sortable.is-open { grid-column: 1 / -1; }
+.kpi-sortable > .kpi-card { height: 100%; }
+.kpi-sortable.is-dragging { opacity: 0.35; z-index: 1; }
+.kpi-sortable.is-dragging .kpi-card { border-style: dashed; }
+.kpi-grip {
+  position: absolute; z-index: 2; top: 10px; right: 30px;
+  width: 22px; height: 22px; display: grid; place-items: center; border-radius: 6px;
+  color: var(--text-3); font-size: 14px; line-height: 1; cursor: grab; touch-action: none;
+  opacity: 0; transition: opacity 0.15s, background 0.15s;
+}
+.kpi-tile:hover .kpi-grip, .kpi-grip:focus-visible, .kpi-card.is-open .kpi-grip { opacity: 1; }
+.kpi-grip:hover { background: var(--surface-2); color: var(--text); }
+.kpi-grip:active { cursor: grabbing; }
+.kpi-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.kpi-card.is-open .kpi-grip { position: static; flex: none; margin: -2px -4px 0 -8px; }
+.kpi-head { align-items: flex-start; }
+.kpi-drag-ghost { cursor: grabbing; transform: rotate(1.5deg); }
+.kpi-drag-ghost .kpi-tile { box-shadow: var(--shadow); border-color: var(--accent); }
+.kpi-drag-ghost .kpi-grip { opacity: 1; }
+@media (hover: none) { .kpi-grip { opacity: 0.7; } }
