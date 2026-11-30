@@ -52,6 +52,7 @@ VITE_DEV_BYPASS=1 npm run dev     # skips login, uses an in-memory demo store (d
 - [x] API connection catalog (22 connectors) with encrypted credential storage
 - [x] Connection test per API (runs `test-connection.yml` in report-os-data, shows status, timing and a data preview)
 - [x] Left sidebar navigation (overview, connectors, project list)
+- [x] LogicMonitor (LMv1 / bearer) and Datadog (API + application key, site selector) connectors with connection tests
 - [x] PeopleOS connector: work schedule, team roster, 1:1s, follow-ups (decrypted in GitHub Actions)
 - [x] KPI definitions per project (PeopleOS: weekly coverage, workload hours min/max, absence overview)
 - [x] Charts: line, min–max range, stacked bars (+ table view, hover tooltips)

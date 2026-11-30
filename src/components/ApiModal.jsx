@@ -112,6 +112,7 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
 
   const validate = () => {
     if (connector.id !== 'manual' && !connector.fixedBaseUrl && !/^https?:\/\//.test(f.baseUrl.trim())) return 'Base URL must start with http:// or https://';
+    if (/yourcompany|your-domain|your-instance|your-subdomain|your-org|your-stack/.test(f.baseUrl)) return 'Replace the placeholder in the URL with your own portal / instance name.';
     if (auth.multiline && f.secret.trim()) {
       try { JSON.parse(f.secret); } catch { return 'The service-account key must be the full JSON file content.'; }
     }
@@ -227,9 +228,18 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
           </select>
         </Field>
         {connector.id !== 'manual' && !connector.fixedBaseUrl && (
-          <Field label="Base URL" full hint="Collection runs on GitHub-hosted runners, so this must be reachable from the internet. Internal-only systems need a self-hosted runner.">
-            <input className="input mono" value={f.baseUrl} onChange={set('baseUrl')} placeholder={connector.baseUrl} />
-          </Field>
+          connector.baseUrlOptions ? (
+            <Field label={connector.baseUrlLabel || 'Base URL'} full hint="The region your account lives in — see the address you use to log in.">
+              <select className="input" value={f.baseUrl} onChange={set('baseUrl')}>
+                {!connector.baseUrlOptions.some((o) => o.value === f.baseUrl) && <option value={f.baseUrl}>{f.baseUrl}</option>}
+                {connector.baseUrlOptions.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </select>
+            </Field>
+          ) : (
+            <Field label={connector.baseUrlLabel || 'Base URL'} full hint="Collection runs on GitHub-hosted runners, so this must be reachable from the internet. Internal-only systems need a self-hosted runner.">
+              <input className="input mono" value={f.baseUrl} onChange={set('baseUrl')} placeholder={connector.baseUrl} />
+            </Field>
+          )
         )}
         {auth.username && (
           <Field label={connector.usernameLabel || 'Username'}>

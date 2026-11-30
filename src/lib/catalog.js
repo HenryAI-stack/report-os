@@ -8,6 +8,17 @@ export const AUTH_TYPES = {
   'apikey-header': { label: 'API key in header', secret: 'API key', headerName: true },
   'apikey-query': { label: 'API key in query string', secret: 'API key', paramName: true },
   'service-account': { label: 'Google service account (JSON key)', secret: 'Service-account JSON', multiline: true },
+  datadog: {
+    label: 'API key + application key',
+    secret: 'API key',
+    secretHint: 'Organization settings → API Keys.',
+    secret2: 'Application key',
+    secret2Hint: 'Organization settings → Application Keys (needed for reading monitors and metrics; a read-only scoped key is enough).',
+  },
+  lmv1: {
+    label: 'LMv1 API token (Access ID + Access key)', secret: 'Access key', username: true,
+    secretHint: 'Settings → Users & Roles → API Tokens. A user with a read-only role is enough.',
+  },
   peopleos: {
     label: 'GitHub token + PeopleOS encryption secret',
     secret: 'GitHub token for people-os-data',
@@ -140,11 +151,36 @@ export const CONNECTORS = [
   },
   {
     id: 'datadog', name: 'Datadog', category: 'ops',
-    blurb: 'Metrics, monitors, SLOs.',
-    baseUrl: 'https://api.datadoghq.eu', auth: ['apikey-header'],
-    defaultHeader: 'DD-API-KEY',
-    settings: [{ key: 'appKeySecret', label: 'Application key secret name (optional)', placeholder: 'RPT_DD_APP_KEY' }],
+    blurb: 'Monitors (OK / Alert / Warn / No Data), metric queries, SLOs.',
+    baseUrl: 'https://api.datadoghq.eu', auth: ['datadog'],
+    baseUrlLabel: 'Datadog site',
+    baseUrlOptions: [
+      { value: 'https://api.datadoghq.com', label: 'US1 — app.datadoghq.com' },
+      { value: 'https://api.us3.datadoghq.com', label: 'US3 — us3.datadoghq.com' },
+      { value: 'https://api.us5.datadoghq.com', label: 'US5 — us5.datadoghq.com' },
+      { value: 'https://api.datadoghq.eu', label: 'EU1 — app.datadoghq.eu' },
+      { value: 'https://api.ap1.datadoghq.com', label: 'AP1 — ap1.datadoghq.com' },
+      { value: 'https://api.ap2.datadoghq.com', label: 'AP2 — ap2.datadoghq.com' },
+      { value: 'https://api.uk1.datadoghq.com', label: 'UK1 — uk1.datadoghq.com' },
+      { value: 'https://api.ddog-gov.com', label: 'US1-FED — app.ddog-gov.com' },
+    ],
+    settings: [
+      { key: 'monitorQuery', label: 'Monitor filter (optional)', placeholder: 'tag:team:ops status:alert' },
+      { key: 'query', label: 'Metric query to test (optional)', placeholder: 'avg:system.cpu.user{env:prod}' },
+    ],
     docs: 'https://docs.datadoghq.com/api/latest/',
+  },
+  {
+    id: 'logicmonitor', name: 'LogicMonitor', category: 'ops',
+    blurb: 'Devices, open alerts by severity, availability.',
+    baseUrl: 'https://yourcompany.logicmonitor.com/santaba/rest', auth: ['lmv1', 'bearer'],
+    baseUrlLabel: 'Portal API URL',
+    usernameLabel: 'Access ID',
+    settings: [
+      { key: 'deviceFilter', label: 'Device filter (optional)', placeholder: 'displayName~"prod"' },
+      { key: 'alertFilter', label: 'Alert filter (optional)', placeholder: 'severity>:3' },
+    ],
+    docs: 'https://www.logicmonitor.com/support/rest-api-developers-guide',
   },
   {
     id: 'pagerduty', name: 'PagerDuty', category: 'ops',
