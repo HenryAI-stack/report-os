@@ -5,6 +5,7 @@ import ProjectModal from './ProjectModal.jsx';
 import ApiModal from './ApiModal.jsx';
 import { LastTest, TestModal } from './ConnectionTest.jsx';
 import KpiSection from './KpiSection.jsx';
+import ReportSection from './ReportSection.jsx';
 import { phaseOf } from './Overview.jsx';
 
 const SCHEDULE = { manual: 'Manual only', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
@@ -114,6 +115,8 @@ export default function ProjectDetail({ project, secrets, api }) {
       </section>
 
       <KpiSection project={project} api={api} />
+
+      <ReportSection project={project} secrets={secrets} api={api} onEditProject={() => setEditing(true)} />
 
       {editing && (
         <ProjectModal

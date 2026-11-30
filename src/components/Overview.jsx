@@ -6,6 +6,7 @@ const PHASES = ['Project', 'APIs', 'KPIs', 'Charts', 'Report'];
 
 export const phaseOf = (p) => {
   const kpis = p.kpis || [];
+  if (p.report?.enabled && kpis.length) return 5;
   if (kpis.some((k) => k.chart && k.chart !== 'table')) return 4;
   if (kpis.length) return 3;
   return p.apis?.length ? 2 : 1;

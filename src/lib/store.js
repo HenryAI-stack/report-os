@@ -193,3 +193,54 @@ function demoPeopleOS(requestId) {
     ],
   };
 }
+
+// ---- email reports (sent by collect.yml in report-os-data, mode report / test) ----
+
+export const MAIL_SECRET = 'RPT_MAIL_GMAIL';
+const MAIL_CONFIG = 'config/mail.json';
+const memoryMail = { config: null, results: new Map() };
+
+/** The email sender ({ provider, from, name }) or null if not set up. */
+export async function loadMailConfig() {
+  if (useMemory()) return memoryMail.config;
+  try {
+    return (await gh.readJson(MAIL_CONFIG)).data;
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Saves the sender address (repo file) and, if given, the Gmail app password (Actions secret). */
+export async function saveMailConfig(config, password) {
+  if (password) await storeSecret(MAIL_SECRET, password.replace(/\s+/g, ''));
+  if (useMemory()) { memoryMail.config = config; return config; }
+  let sha;
+  try { sha = (await gh.readJson(MAIL_CONFIG)).sha; } catch (e) { if (e.status !== 404) throw e; }
+  await gh.writeJson(MAIL_CONFIG, config, sha, 'Set report email sender');
+  return config;
+}
+
+/** Last real send and last test send of a project ({ last, lastTest }; entries may be null). */
+export async function loadReportStatus(projectId) {
+  if (useMemory()) return { last: memoryMail.results.get(`${projectId}:report`) || null, lastTest: memoryMail.results.get(`${projectId}:test`) || null };
+  const read = async (name) => {
+    try { return (await gh.readJson(`reports/${projectId}/${name}.json`)).data; } catch (e) { if (e.status === 404) return null; throw e; }
+  };
+  const [last, lastTest] = await Promise.all([read('last'), read('last-test')]);
+  return { last, lastTest };
+}
+
+/** Sends the project's report now: mode 'test' (only to the sender) or 'report' (to all recipients). */
+export async function runReport(project, mode, onStatus = () => {}) {
+  const requestId = Math.random().toString(36).slice(2, 10);
+  onStatus('dispatching');
+  if (useMemory()) {
+    await sleep(600); onStatus('queued'); await sleep(900); onStatus('in_progress'); await sleep(1200);
+    const result = { requestId, projectId: project.id, test: mode === 'test', at: new Date().toISOString(), period: 'Week 48 · 23 Nov–29 Nov 2026', ok: true, to: mode === 'test' ? [memoryMail.config?.from] : project.recipients, charts: (project.kpis || []).length };
+    memoryMail.results.set(`${project.id}:${mode}`, result);
+    return result;
+  }
+  await gh.dispatchWorkflow(COLLECT_WORKFLOW, { project_id: project.id, request_id: requestId, mode });
+  return waitForResult({ workflow: COLLECT_WORKFLOW, path: `reports/${project.id}/${mode === 'test' ? 'last-test' : 'last'}.json`, requestId, onStatus, label: 'report', timeoutMs: 15 * 60 * 1000 });
+}
