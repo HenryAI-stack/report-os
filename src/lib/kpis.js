@@ -27,17 +27,10 @@ export const KPI_TEMPLATES = {
     {
       id: 'weekly-coverage',
       name: 'Weekly coverage',
-      description: 'Share of required shifts that are staffed, per Mon–Sun week and center.',
+      description: 'Share of days with at least one person on duty, per Mon–Sun week and center.',
       charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
       options: [
         { key: 'period', label: 'Period', type: 'select', options: PERIODS, default: 'last-8w' },
-        {
-          key: 'basis', label: 'Coverage means', type: 'select', default: 'staffing',
-          options: [
-            { value: 'staffing', label: 'Staffing rules met (2 on weekdays, 1 on weekends/holidays)' },
-            { value: 'presence', label: 'Someone on duty every day' },
-          ],
-        },
         centersField,
         { key: 'target', label: 'Green at or above (%)', type: 'number', default: 100, min: 0, max: 100 },
         { key: 'warn', label: 'Amber at or above (%)', type: 'number', default: 95, min: 0, max: 100, help: 'Below this is red. Status uses the lowest week of any center.' },

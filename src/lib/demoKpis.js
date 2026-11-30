@@ -11,37 +11,37 @@ const WEEKS = ['Wk 42 · 12 Oct', 'Wk 43 · 19 Oct', 'Wk 44 · 26 Oct', 'Wk 45 �
 
 function coverage(o) {
   const centers = (o.centers?.length ? o.centers : Object.keys(NAMES));
-  const base = { Bangalore: [100, 100, 100, 100, 90, 100, 100, 100], Warsaw: [100, 100, 100, 100, 100, 83.3, 100, 100], 'Mexico City': [100, 100, 100, 100, 100, 100, 100, 100] };
+  const base = { Bangalore: [100, 100, 100, 100, 100, 100, 100, 100], Warsaw: [100, 100, 100, 100, 100, 85.7, 100, 100], 'Mexico City': [100, 100, 100, 100, 100, 100, 100, 100] };
   const all = WEEKS.map((_, i) => Math.round((centers.reduce((n, c) => n + base[c][i], 0) / centers.length) * 10) / 10);
   const lowest = Math.min(...centers.flatMap((c) => base[c]));
   const target = Number(o.target ?? 100), warn = Number(o.warn ?? 95);
   return {
     status: lowest >= target ? 'good' : lowest >= warn ? 'warn' : 'bad',
-    headline: { value: 97.2, unit: '%', label: 'over 8 weeks, all centers', delta: { value: -1.5, previous: 98.7, unit: 'pts', better: 'up', label: 'vs previous 8 weeks' } },
+    headline: { value: 99.4, unit: '%', label: 'over 8 weeks, all centers', delta: { value: -0.6, previous: 100, unit: 'pts', better: 'up', label: 'vs previous 8 weeks' } },
     trend: {
       title: 'Monthly coverage — last 6 months',
       chart: {
         kind: 'line', unit: '%', categories: MONTHS6,
         series: [
-          ...centers.map((c) => ({ name: c, values: { Bangalore: [null, null, 100, 95.2, 98.3, 100], Warsaw: [null, null, 100, 97.6, 99.2, 96.7], 'Mexico City': [null, null, 100, 100, 100, 100] }[c] })),
-          ...(centers.length > 1 ? [{ name: 'All centers', values: [null, null, 100, 97.6, 99.2, 98.9], emphasis: true }] : []),
+          ...centers.map((c) => ({ name: c, values: { Bangalore: [null, null, 100, 100, 100, 100], Warsaw: [null, null, 100, 100, 96.7, 100], 'Mexico City': [null, null, 100, 100, 100, 100] }[c] })),
+          ...(centers.length > 1 ? [{ name: 'All centers', values: [null, null, 100, 100, 98.9, 100], emphasis: true }] : []),
         ],
         reference: [{ value: target, label: `Target ${target}%`, kind: 'target' }], yMin: 90, yMax: 100,
       },
-      table: { columns: ['Month', 'All'], rows: MONTHS6.map((mo, i) => [mo, [null, null, 100, 97.6, 99.2, 98.9][i] ?? 'no schedule']) },
+      table: { columns: ['Month', 'All'], rows: MONTHS6.map((mo, i) => [mo, [null, null, 100, 100, 98.9, 100][i] ?? 'no schedule']) },
       note: 'Months without a saved schedule are empty. (Demo data.)',
     },
-    facts: [{ label: 'This week', value: '100%' }, { label: 'Lowest center-week', value: '83.3% (Warsaw, Wk 47 · 16 Nov)' }, { label: 'Gap days (nobody on duty)', value: 0 }, { label: 'Days below staffing', value: 3 }],
+    facts: [{ label: 'This week', value: '100%' }, { label: 'Lowest center-week', value: '85.7% (Warsaw, Wk 47 · 16 Nov)' }],
     chart: {
       kind: 'line', unit: '%', categories: WEEKS,
       series: [...centers.map((c) => ({ name: c, values: base[c] })), ...(centers.length > 1 ? [{ name: 'All centers', values: all, emphasis: true }] : [])],
       reference: [{ value: target, label: `Target ${target}%`, kind: 'target' }], yMin: 80, yMax: 100,
     },
     table: {
-      columns: ['Week', ...centers, ...(centers.length > 1 ? ['All'] : []), 'Gap days', 'Days below staffing'],
-      rows: WEEKS.map((w, i) => [w, ...centers.map((c) => `${base[c][i]}%`), ...(centers.length > 1 ? [`${all[i]}%`] : []), 0, base.Warsaw[i] < 100 ? 2 : base.Bangalore[i] < 100 ? 1 : 0]),
+      columns: ['Week', ...centers, ...(centers.length > 1 ? ['All'] : [])],
+      rows: WEEKS.map((w, i) => [w, ...centers.map((c) => `${base[c][i]}%`), ...(centers.length > 1 ? [`${all[i]}%`] : [])]),
     },
-    notes: ['Coverage = staffed slots ÷ required slots (2 people on weekdays, 1 on weekends and public holidays).', 'Demo data.'],
+    notes: ['Coverage = days with at least one person on duty ÷ days.', 'Demo data.'],
     period: 'Last 8 weeks (incl. current): 12 Oct – 6 Dec 2026',
   };
 }
