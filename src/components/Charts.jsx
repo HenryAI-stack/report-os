@@ -1,0 +1,337 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+// Colors follow the entity, never its rank: a center keeps its color whatever the filter.
+const CENTER_COLOR = { Bangalore: 'var(--viz-1)', Warsaw: 'var(--viz-2)', 'Mexico City': 'var(--viz-3)' };
+const EXTRA_COLORS = ['var(--viz-4)', 'var(--viz-5)'];
+const ABSENCE_COLOR = { vacation: 'var(--viz-abs-1)', sick: 'var(--viz-abs-2)', other: 'var(--viz-abs-3)' };
+
+export const seriesColor = (name, i = 0) =>
+  name === 'All centers' ? 'var(--viz-ink)' : CENTER_COLOR[name] || EXTRA_COLORS[i % EXTRA_COLORS.length];
+
+function useWidth() {
+  const ref = useRef(null);
+  const [w, setW] = useState(640);
+  useEffect(() => {
+    if (!ref.current) return undefined;
+    const ro = new ResizeObserver(([e]) => setW(Math.max(280, Math.floor(e.contentRect.width))));
+    ro.observe(ref.current);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, w];
+}
+
+function niceTicks(min, max, count = 5) {
+  const span = max - min || 1;
+  const raw = span / count;
+  const pow = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * pow).find((s) => s >= raw) || pow * 10;
+  const out = [];
+  for (let v = Math.ceil(min / step) * step; v <= max + 1e-9; v += step) out.push(Math.round(v * 100) / 100);
+  return out;
+}
+
+const fmt = (v, unit) => (v == null ? '—' : `${Number.isInteger(v) ? v : v.toFixed(1)}${unit === '%' ? '%' : unit ? ` ${unit}` : ''}`);
+
+function Tooltip({ x, y, width, children }) {
+  if (x == null) return null;
+  const left = Math.min(Math.max(8, x + 14), width - 220);
+  return <div className="viz-tip" style={{ left, top: Math.max(0, y - 10) }} role="status">{children}</div>;
+}
+
+function Legend({ items, kind = 'line' }) {
+  return (
+    <div className="viz-legend">
+      {items.map((it) => (
+        <span key={it.name} className="viz-legend-item">
+          {kind === 'line'
+            ? <svg width="16" height="8" aria-hidden="true"><line x1="1" y1="4" x2="15" y2="4" stroke={it.color} strokeWidth="2" strokeLinecap="round" /></svg>
+            : <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={it.color} /></svg>}
+          {it.name}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+// ---------- line chart (weekly coverage) ----------
+export function LineChart({ chart }) {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState(null);
+  const H = 240;
+  const m = { t: 14, r: 76, b: 30, l: 44 };
+  const n = chart.categories.length;
+  const iw = width - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const yMin = chart.yMin ?? 0;
+  const yMax = chart.yMax ?? 100;
+  const x = (i) => m.l + (n === 1 ? iw / 2 : (i * iw) / (n - 1));
+  const y = (v) => m.t + ih - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin || 1)) * ih;
+  const ticks = niceTicks(yMin, yMax, 4);
+  const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
+  const series = chart.series.map((s, i) => ({ ...s, color: seriesColor(s.name, i) }));
+  // draw emphasised series last so it sits on top
+  const ordered = [...series.filter((s) => !s.emphasis), ...series.filter((s) => s.emphasis)];
+
+  const path = (vals) => {
+    let d = '';
+    let pen = false;
+    vals.forEach((v, i) => {
+      if (v == null) { pen = false; return; }
+      d += `${pen ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`;
+      pen = true;
+    });
+    return d;
+  };
+  const pick = (clientX) => {
+    const box = ref.current.getBoundingClientRect();
+    const px = clientX - box.left;
+    const i = Math.round(((px - m.l) / (iw || 1)) * (n - 1));
+    return Math.max(0, Math.min(n - 1, i));
+  };
+  const lastIdx = (vals) => { for (let i = vals.length - 1; i >= 0; i--) if (vals[i] != null) return i; return -1; };
+
+  return (
+    <div className="viz">
+      {series.length > 1 && <Legend items={series} />}
+      <div className="viz-plot" ref={ref}>
+        <svg width={width} height={H} role="img" aria-label={`Line chart: ${series.map((s) => s.name).join(', ')} by week`}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={m.l} x2={m.l + iw} y1={y(t)} y2={y(t)} className="viz-grid" />
+              <text x={m.l - 8} y={y(t)} className="viz-tick" textAnchor="end" dominantBaseline="middle">{fmt(t, chart.unit)}</text>
+            </g>
+          ))}
+          {chart.categories.map((c, i) => (n - 1 - i) % every === 0 && (
+            <text key={c} x={x(i)} y={H - 10} className="viz-tick" textAnchor="middle">{c.split(' · ')[0]}</text>
+          ))}
+          {(chart.reference || []).map((r) => (
+            <g key={r.label}>
+              <line x1={m.l} x2={m.l + iw} y1={y(r.value)} y2={y(r.value)} className="viz-ref" />
+              <text x={m.l + iw + 6} y={y(r.value)} className="viz-ref-label" dominantBaseline="middle">{r.label}</text>
+            </g>
+          ))}
+          {hover != null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} className="viz-crosshair" />}
+          {ordered.map((s) => (
+            <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+          ))}
+          {ordered.map((s) => {
+            const li = lastIdx(s.values);
+            if (li < 0) return null;
+            return <circle key={s.name} cx={x(li)} cy={y(s.values[li])} r="4" fill={s.color} stroke="var(--surface)" strokeWidth="2" />;
+          })}
+          {hover != null && ordered.map((s) => s.values[hover] != null && (
+            <circle key={s.name} cx={x(hover)} cy={y(s.values[hover])} r="4" fill={s.color} stroke="var(--surface)" strokeWidth="2" />
+          ))}
+          <rect
+            x={m.l - 10} y={m.t} width={iw + 20} height={ih} fill="transparent" tabIndex={0}
+            aria-label="Chart data — use the arrow keys to move between weeks"
+            onPointerMove={(e) => setHover(pick(e.clientX))}
+            onPointerLeave={() => setHover(null)}
+            onFocus={() => setHover((h) => h ?? n - 1)}
+            onBlur={() => setHover(null)}
+            onKeyDown={(e) => {
+              if (e.key === 'ArrowLeft') setHover((h) => Math.max(0, (h ?? n) - 1));
+              if (e.key === 'ArrowRight') setHover((h) => Math.min(n - 1, (h ?? -1) + 1));
+            }}
+          />
+        </svg>
+        {hover != null && (
+          <Tooltip x={x(hover)} y={m.t} width={width}>
+            <div className="viz-tip-title">{chart.categories[hover]}</div>
+            {series.map((s) => (
+              <div key={s.name} className="viz-tip-row">
+                <svg width="12" height="8" aria-hidden="true"><line x1="1" y1="4" x2="11" y2="4" stroke={s.color} strokeWidth="2" strokeLinecap="round" /></svg>
+                <strong>{fmt(s.values[hover], chart.unit)}</strong>
+                <span>{s.name}</span>
+              </div>
+            ))}
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- shared: rows grouped by center ----------
+function groupRows(items) {
+  const out = [];
+  let last = null;
+  items.forEach((it) => {
+    if (it.group !== last) { out.push({ header: it.group }); last = it.group; }
+    out.push({ item: it });
+  });
+  return out;
+}
+
+// ---------- range chart (workload min / avg / max per person) ----------
+export function RangeChart({ chart }) {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState(null);
+  const rows = groupRows(chart.items);
+  const ROW = 28, HEAD = 26, AXIS = 26;
+  const labelW = Math.min(160, Math.max(110, width * 0.22));
+  const valueW = 92;
+  const m = { l: labelW, r: valueW };
+  const iw = width - m.l - m.r;
+  const refs = chart.reference || [];
+  const top = Math.max(...chart.items.map((i) => i.max), ...refs.map((r) => r.value), 8);
+  const xMax = Math.ceil((top + 4) / 8) * 8;
+  const x = (v) => m.l + (v / xMax) * iw;
+  const ticks = niceTicks(0, xMax, Math.min(6, Math.floor(iw / 60)));
+  let yPos = 18;
+  const layout = rows.map((r) => { const y0 = yPos; yPos += r.header ? HEAD : ROW; return { ...r, y: y0 }; });
+  const H = yPos + AXIS;
+  const cap = refs.find((r) => r.kind === 'limit')?.value;
+
+  return (
+    <div className="viz">
+      <div className="viz-legend">
+        <span className="viz-legend-item"><svg width="34" height="10" aria-hidden="true"><line x1="5" y1="5" x2="29" y2="5" stroke="var(--viz-ink)" strokeWidth="4" strokeLinecap="round" opacity="0.45" /><circle cx="5" cy="5" r="4" fill="var(--viz-ink)" /><circle cx="29" cy="5" r="4" fill="var(--viz-ink)" /></svg>min – max hours per week</span>
+        <span className="viz-legend-item"><svg width="10" height="12" aria-hidden="true"><line x1="5" y1="1" x2="5" y2="11" stroke="var(--viz-ink)" strokeWidth="2" /></svg>average</span>
+        <span className="viz-legend-item"><span className="viz-flag">⚠</span>above {cap} h</span>
+      </div>
+      <div className="viz-plot" ref={ref}>
+        <svg width={width} height={H} role="img" aria-label="Weekly hours per person: minimum, average and maximum">
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={x(t)} x2={x(t)} y1={10} y2={H - AXIS} className="viz-grid" />
+              <text x={x(t)} y={H - 8} className="viz-tick" textAnchor="middle">{t} h</text>
+            </g>
+          ))}
+          {refs.map((r) => (
+            <g key={r.label}>
+              <line x1={x(r.value)} x2={x(r.value)} y1={10} y2={H - AXIS} className={r.kind === 'limit' ? 'viz-ref limit' : 'viz-ref'} />
+              <text x={x(r.value)} y={8} className="viz-ref-label" textAnchor="middle">{r.label}</text>
+            </g>
+          ))}
+          {layout.map((r) => {
+            if (r.header) return <text key={`h-${r.header}`} x={0} y={r.y + 17} className="viz-group">{r.header}</text>;
+            const it = r.item;
+            const cy = r.y + ROW / 2;
+            const color = seriesColor(it.group);
+            const over = cap != null && it.max > cap;
+            const active = hover === it;
+            return (
+              <g key={`${it.group}-${it.label}`} className={`viz-row ${active ? 'is-active' : ''}`}
+                onPointerEnter={() => setHover(it)} onPointerLeave={() => setHover(null)}
+                onFocus={() => setHover(it)} onBlur={() => setHover(null)} tabIndex={0}
+                aria-label={`${it.label}: min ${it.min} h, average ${it.avg} h, max ${it.max} h per week`}>
+                <rect x={0} y={r.y} width={width} height={ROW} className="viz-row-hit" />
+                <text x={10} y={cy} className="viz-row-label" dominantBaseline="middle">{it.label}</text>
+                <line x1={x(it.min)} x2={x(it.max)} y1={cy} y2={cy} stroke={color} strokeWidth="4" strokeLinecap="round" opacity="0.45" />
+                <line x1={x(it.avg)} x2={x(it.avg)} y1={cy - 6} y2={cy + 6} stroke="var(--viz-ink)" strokeWidth="2" strokeLinecap="round" />
+                <circle cx={x(it.min)} cy={cy} r="4" fill={color} stroke="var(--surface)" strokeWidth="2" />
+                <circle cx={x(it.max)} cy={cy} r="4" fill={over ? 'var(--status-critical)' : color} stroke="var(--surface)" strokeWidth="2" />
+                <text x={width - valueW + 10} y={cy} className="viz-row-value" dominantBaseline="middle">
+                  {it.min === it.max ? `${it.max} h` : `${it.min}–${it.max} h`}{over ? ' ⚠' : ''}
+                </text>
+              </g>
+            );
+          })}
+        </svg>
+        {hover && (
+          <Tooltip x={x(hover.max)} y={layout.find((r) => r.item === hover).y} width={width}>
+            <div className="viz-tip-title">{hover.label} · {hover.group}</div>
+            <div className="viz-tip-row"><strong>{hover.min} h</strong><span>lowest week</span></div>
+            <div className="viz-tip-row"><strong>{hover.avg} h</strong><span>average</span></div>
+            <div className="viz-tip-row"><strong>{hover.max} h</strong><span>highest ({hover.maxWeek})</span></div>
+            <div className="viz-tip-row"><strong>{hover.total} h</strong><span>in {hover.weeks} weeks</span></div>
+            {hover.overCap > 0 && <div className="viz-tip-row warn">⚠ {hover.overCap} week{hover.overCap > 1 ? 's' : ''} above {cap} h</div>}
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// ---------- stacked horizontal bars (absence per person) ----------
+export function StackedBarChart({ chart }) {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState(null); // { item, key }
+  const rows = groupRows(chart.items);
+  const ROW = 26, HEAD = 26, AXIS = 24, BAR = 14, GAP = 2;
+  const labelW = Math.min(160, Math.max(110, width * 0.22));
+  const m = { l: labelW, r: 48 };
+  const iw = width - m.l - m.r;
+  const maxTotal = Math.max(1, ...chart.items.map((i) => i.total));
+  const ticks = niceTicks(0, maxTotal, Math.min(5, Math.floor(iw / 70)));
+  const xMax = Math.max(maxTotal, ticks[ticks.length - 1]);
+  const x = (v) => m.l + (v / xMax) * iw;
+  let yPos = 6;
+  const layout = rows.map((r) => { const y0 = yPos; yPos += r.header ? HEAD : ROW; return { ...r, y: y0 }; });
+  const H = yPos + AXIS;
+  const keys = chart.keys.map((k) => ({ ...k, color: ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
+
+  // last segment: square at the baseline, 4px rounded data-end
+  const endPath = (x0, x1, y0, h) => {
+    const r = Math.min(4, (x1 - x0) / 2, h / 2);
+    return `M${x0},${y0}H${x1 - r}Q${x1},${y0} ${x1},${y0 + r}V${y0 + h - r}Q${x1},${y0 + h} ${x1 - r},${y0 + h}H${x0}Z`;
+  };
+
+  return (
+    <div className="viz">
+      <Legend items={keys.map((k) => ({ name: k.label, color: k.color }))} kind="rect" />
+      <div className="viz-plot" ref={ref}>
+        <svg width={width} height={H} role="img" aria-label={`Stacked bars: ${keys.map((k) => k.label).join(', ')} per person`}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={x(t)} x2={x(t)} y1={4} y2={H - AXIS} className="viz-grid" />
+              <text x={x(t)} y={H - 7} className="viz-tick" textAnchor="middle">{t}</text>
+            </g>
+          ))}
+          <line x1={x(0)} x2={x(0)} y1={4} y2={H - AXIS} className="viz-baseline" />
+          {layout.map((r) => {
+            if (r.header) return <text key={`h-${r.header}`} x={0} y={r.y + 17} className="viz-group">{r.header}</text>;
+            const it = r.item;
+            const y0 = r.y + (ROW - BAR) / 2;
+            const segs = keys.filter((k) => it.values[k.key] > 0);
+            let acc = 0;
+            return (
+              <g key={`${it.group}-${it.label}`}>
+                <text x={10} y={r.y + ROW / 2} className="viz-row-label" dominantBaseline="middle">{it.label}</text>
+                {segs.map((k, si) => {
+                  const v = it.values[k.key];
+                  const x0 = x(acc) + (si > 0 ? GAP / 2 : 0);
+                  acc += v;
+                  const x1 = x(acc) - (si < segs.length - 1 ? GAP / 2 : 0);
+                  const active = hover?.item === it && hover?.key === k.key;
+                  const props = {
+                    fill: k.color, className: `viz-seg ${active ? 'is-active' : ''}`, tabIndex: 0,
+                    'aria-label': `${it.label}: ${v} ${k.label.toLowerCase()} days`,
+                    onPointerEnter: () => setHover({ item: it, key: k.key, x: x1, y: r.y }),
+                    onPointerLeave: () => setHover(null),
+                    onFocus: () => setHover({ item: it, key: k.key, x: x1, y: r.y }),
+                    onBlur: () => setHover(null),
+                  };
+                  return si === segs.length - 1
+                    ? <path key={k.key} d={endPath(x0, Math.max(x0 + 1, x1), y0, BAR)} {...props} />
+                    : <rect key={k.key} x={x0} y={y0} width={Math.max(1, x1 - x0)} height={BAR} {...props} />;
+                })}
+                <text x={x(it.total) + 6} y={r.y + ROW / 2} className="viz-row-value" dominantBaseline="middle">{it.total}</text>
+              </g>
+            );
+          })}
+        </svg>
+        {hover && (
+          <Tooltip x={hover.x} y={hover.y} width={width}>
+            <div className="viz-tip-title">{hover.item.label} · {hover.item.group}</div>
+            {keys.map((k) => (
+              <div key={k.key} className={`viz-tip-row ${k.key === hover.key ? 'is-current' : ''}`}>
+                <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={k.color} /></svg>
+                <strong>{hover.item.values[k.key]} days</strong><span>{k.label}</span>
+              </div>
+            ))}
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export function KpiChart({ chart }) {
+  if (!chart) return null;
+  if (chart.kind === 'line') return <LineChart chart={chart} />;
+  if (chart.kind === 'range') return chart.items.length ? <RangeChart chart={chart} /> : <p className="muted small">No shifts in this period.</p>;
+  if (chart.kind === 'stacked') return chart.items.length ? <StackedBarChart chart={chart} /> : <p className="muted small">Nobody in scope.</p>;
+  return null;
+}

@@ -4,8 +4,12 @@ import { Monogram, StatusPill, fmtDate } from './ui.jsx';
 
 const PHASES = ['Project', 'APIs', 'KPIs', 'Charts', 'Report'];
 
-export const phaseOf = (p) =>
-  (p.charts?.length ? 4 : p.kpis?.length ? 3 : p.apis?.length ? 2 : 1);
+export const phaseOf = (p) => {
+  const kpis = p.kpis || [];
+  if (kpis.some((k) => k.chart && k.chart !== 'table')) return 4;
+  if (kpis.length) return 3;
+  return p.apis?.length ? 2 : 1;
+};
 
 export default function Overview({ projects, user, onNew, loading, notFound }) {
   const [filter, setFilter] = useState('');

@@ -1,0 +1,209 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { loadSnapshot, runCollect } from '../lib/store.js';
+import { STATUS_META, templateById } from '../lib/kpis.js';
+import { Confirm } from './ui.jsx';
+import { KpiChart } from './Charts.jsx';
+import KpiModal from './KpiModal.jsx';
+
+const RUN_TEXT = {
+  dispatching: 'Starting calculation on GitHub Actions…',
+  queued: 'Waiting for a GitHub runner…',
+  in_progress: 'Reading the sources and calculating…',
+  reading: 'Loading the results…',
+};
+
+const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
+const sameDefinition = (k, r) => r && r.template === k.template && r.apiId === k.apiId && JSON.stringify(r.options || {}) === JSON.stringify(k.options || {});
+
+export default function KpiSection({ project, api }) {
+  const [snap, setSnap] = useState({ loading: true, data: null });
+  const [run, setRun] = useState(null); // { state, started } | { error, runUrl }
+  const [modal, setModal] = useState(null); // 'new' | kpi
+  const [removing, setRemoving] = useState(null);
+  const alive = useRef(true);
+  const latest = useRef(project);
+  latest.current = project;
+  useEffect(() => () => { alive.current = false; }, []);
+
+  useEffect(() => {
+    let cancel = false;
+    setSnap({ loading: true, data: null });
+    loadSnapshot(project.id)
+      .then((data) => !cancel && setSnap({ loading: false, data }))
+      .catch((e) => !cancel && setSnap({ loading: false, data: null, error: e.message }));
+    return () => { cancel = true; };
+  }, [project.id]);
+
+  const refresh = useCallback(async (p = latest.current) => {
+    if (!p.kpis?.length) return;
+    setRun({ state: 'dispatching', started: Date.now() });
+    try {
+      const data = await runCollect(p, (state) => alive.current && setRun((r) => ({ ...r, state })));
+      if (!alive.current) return;
+      setSnap({ loading: false, data });
+      setRun(null);
+      const errors = data.kpis.filter((k) => k.status === 'error').length;
+      api.toast(errors ? `KPIs updated — ${errors} with errors` : 'KPIs updated', errors ? 'error' : 'ok');
+    } catch (e) {
+      if (alive.current) setRun({ error: e.message, runUrl: e.runUrl });
+    }
+  }, [api]);
+
+  const kpis = project.kpis || [];
+  const results = new Map((snap.data?.kpis || []).map((r) => [r.id, r]));
+  const running = run && !run.error;
+
+  return (
+    <section className="section">
+      <div className="section-head">
+        <h2>KPIs & charts <span className="count">{kpis.length}</span></h2>
+        <div className="actions">
+          {!!kpis.length && (
+            <button className="btn" onClick={() => refresh()} disabled={running} title="Recalculate all KPIs from the live data">
+              {running ? 'Refreshing…' : '↻ Refresh data'}
+            </button>
+          )}
+          <button className="btn primary" onClick={() => setModal('new')}>+ Add KPI</button>
+        </div>
+      </div>
+
+      {snap.data && !running && (
+        <p className="small muted kpi-updated">
+          Calculated {fmtWhen(snap.data.generatedAt)} {snap.data.trigger === 'schedule' ? '(daily run)' : ''} · recalculated daily at 05:17 for active projects
+        </p>
+      )}
+      {running && (
+        <div className="test-box running kpi-run">
+          <span className="spinner sm" /> <span>{RUN_TEXT[run.state] || 'Working…'}</span>
+          <span className="muted small push">usually under a minute</span>
+        </div>
+      )}
+      {run?.error && (
+        <div className="test-box bad kpi-run">
+          <div className="test-head"><span className="test-icon">✕</span><strong>Refresh failed</strong></div>
+          <p className="small">{run.error}</p>
+          {run.runUrl && <a className="small" href={run.runUrl} target="_blank" rel="noreferrer">Open the run on GitHub ↗</a>}
+        </div>
+      )}
+
+      {!kpis.length ? (
+        <div className="empty small-empty">
+          <p className="muted">No KPIs yet. Add one to measure something from this project’s connections.</p>
+          <button className="btn" onClick={() => setModal('new')}>Add the first KPI</button>
+        </div>
+      ) : (
+        <div className="kpi-list">
+          {kpis.map((k) => (
+            <KpiCard
+              key={k.id}
+              kpi={k}
+              result={results.get(k.id)}
+              stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
+              loading={snap.loading}
+              dim={running}
+              onEdit={() => setModal(k)}
+              onRemove={() => setRemoving(k)}
+            />
+          ))}
+        </div>
+      )}
+
+      {modal && (
+        <KpiModal
+          project={project}
+          existing={modal === 'new' ? null : modal}
+          api={api}
+          onClose={() => setModal(null)}
+          onSaved={(p) => refresh(p)}
+        />
+      )}
+      {removing && (
+        <Confirm
+          title={`Remove “${removing.name}”?`}
+          text="The KPI definition is removed from this project. Earlier snapshots stay in report-os-data."
+          confirmLabel="Remove"
+          onConfirm={() => api.save({ ...latest.current, kpis: kpis.filter((x) => x.id !== removing.id) }, `Removed “${removing.name}”`)}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+    </section>
+  );
+}
+
+function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
+  const [showTable, setShowTable] = useState(kpi.chart === 'table');
+  const tpl = templateById('peopleos', kpi.template);
+  const st = STATUS_META[result?.status] || STATUS_META.none;
+  const h = result?.headline;
+
+  return (
+    <article className={`card kpi-card ${dim ? 'is-dim' : ''}`}>
+      <header className="kpi-head">
+        <div className="kpi-title">
+          <h3>{kpi.name}</h3>
+          <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>
+        </div>
+        <div className="kpi-head-right">
+          {result && <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>}
+          <button className="btn ghost sm" onClick={onEdit}>Edit</button>
+          <button className="btn ghost sm danger-text" onClick={onRemove}>Remove</button>
+        </div>
+      </header>
+
+      {stale && <p className="notice warn small">Settings changed since the last calculation — use ↻ Refresh data.</p>}
+
+      {!result ? (
+        <p className="muted small kpi-empty">{loading ? 'Loading…' : 'Not calculated yet — use ↻ Refresh data.'}</p>
+      ) : result.status === 'error' ? (
+        <p className="error-text small">{result.error}</p>
+      ) : (
+        <>
+          <div className="kpi-body">
+            <div className="kpi-summary">
+              {h && (
+                <div className="kpi-figure">
+                  <span className="kpi-value">{h.value ?? '—'}</span>
+                  <span className="kpi-unit">{h.unit === '%' ? '%' : h.unit}</span>
+                  <div className="muted small">{h.label}</div>
+                </div>
+              )}
+              <dl className="kpi-facts">
+                {(result.facts || []).map((f) => (
+                  <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>
+                ))}
+              </dl>
+            </div>
+            {kpi.chart !== 'table' && <div className="kpi-chart"><KpiChart chart={result.chart} /></div>}
+          </div>
+
+          {result.extra && (
+            <div className="kpi-extra">
+              <h4>{result.extra.title}</h4>
+              {result.extra.rows.length ? <DataTable columns={result.extra.columns} rows={result.extra.rows} /> : <p className="muted small">{result.extra.empty}</p>}
+            </div>
+          )}
+
+          <div className="kpi-foot">
+            <button className="btn ghost sm" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
+              {showTable ? 'Hide table' : 'Show table'}
+            </button>
+            {(result.notes || []).length > 0 && <span className="muted small">{result.notes.join(' ')}</span>}
+          </div>
+          {showTable && result.table && <DataTable columns={result.table.columns} rows={result.table.rows} />}
+        </>
+      )}
+    </article>
+  );
+}
+
+function DataTable({ columns, rows }) {
+  const numeric = columns.map((_, i) => rows.length > 0 && rows.every((r) => typeof r[i] === 'number' || /^[\d.]+%?$/.test(String(r[i]))));
+  return (
+    <div className="result-table-wrap">
+      <table className="result-table">
+        <thead><tr>{columns.map((c, i) => <th key={c} className={numeric[i] ? 'num' : ''}>{c}</th>)}</tr></thead>
+        <tbody>{rows.map((r, ri) => <tr key={ri}>{r.map((c, ci) => <td key={ci} className={numeric[ci] ? 'num' : ''}>{c}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+  );
+}

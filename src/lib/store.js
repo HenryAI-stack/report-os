@@ -95,9 +95,13 @@ export async function runConnectionTest({ projectId, apiId, label, config, secre
     throw e;
   }
 
-  const path = `tests/${projectId}/${apiId}.json`;
+  return waitForResult({ workflow: TEST_WORKFLOW, path: `tests/${projectId}/${apiId}.json`, requestId, onStatus, label: 'test' });
+}
+
+/** Polls the result file until it carries requestId; watches the run to fail fast. */
+async function waitForResult({ workflow, path, requestId, onStatus, label, timeoutMs = 4 * 60 * 1000 }) {
   const marker = `[${requestId}]`;
-  const deadline = Date.now() + 4 * 60 * 1000;
+  const deadline = Date.now() + timeoutMs;
   let run = null;
   onStatus('queued');
   while (Date.now() < deadline) {
@@ -108,19 +112,55 @@ export async function runConnectionTest({ projectId, apiId, label, config, secre
     } catch (e) {
       if (e.status !== 404) throw e;
     }
-    run = await gh.findRun(TEST_WORKFLOW, marker).catch(() => run);
+    run = await gh.findRun(workflow, marker).catch(() => run);
     if (run) {
       onStatus(run.status === 'completed' ? 'reading' : run.status);
       if (run.status === 'completed' && run.conclusion !== 'success' && Date.now() - new Date(run.updated_at).getTime() > 8000) {
-        const err = new Error(`The test run ended with “${run.conclusion}”.`);
+        const err = new Error(`The ${label} run ended with “${run.conclusion}”.`);
         err.runUrl = run.html_url;
         throw err;
       }
     }
   }
-  const err = new Error('No result after 4 minutes — GitHub Actions may be busy.');
+  const err = new Error(`No result after ${Math.round(timeoutMs / 60000)} minutes — GitHub Actions may be busy.`);
   err.runUrl = run?.html_url;
   throw err;
+}
+
+// ---- KPI snapshots (computed by collect.yml in report-os-data) ----
+
+const COLLECT_WORKFLOW = 'collect.yml';
+const memorySnapshots = new Map();
+
+/** Latest computed KPI results of a project, or null if never collected. */
+export async function loadSnapshot(projectId) {
+  if (useMemory()) return memorySnapshots.get(projectId) || null;
+  try {
+    return (await gh.readJson(`snapshots/${projectId}/latest.json`)).data;
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Recomputes a project's KPIs on GitHub Actions; resolves with the new snapshot. */
+export async function runCollect(project, onStatus = () => {}) {
+  const requestId = Math.random().toString(36).slice(2, 10);
+  onStatus('dispatching');
+  if (useMemory()) {
+    await sleep(600); onStatus('queued'); await sleep(800); onStatus('in_progress'); await sleep(1000);
+    const { demoSnapshot } = await import('./demoKpis.js');
+    const snap = demoSnapshot(project, requestId);
+    memorySnapshots.set(project.id, snap);
+    return snap;
+  }
+  try {
+    await gh.dispatchWorkflow(COLLECT_WORKFLOW, { project_id: project.id, request_id: requestId });
+  } catch (e) {
+    if (e.status === 404) throw new Error('Collect workflow not found in report-os-data (or the token lacks Actions: write).');
+    throw e;
+  }
+  return waitForResult({ workflow: COLLECT_WORKFLOW, path: `snapshots/${project.id}/latest.json`, requestId, onStatus, label: 'collection', timeoutMs: 6 * 60 * 1000 });
 }
 
 export async function secretNames() {

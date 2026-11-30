@@ -4,6 +4,7 @@ import { Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
 import ProjectModal from './ProjectModal.jsx';
 import ApiModal from './ApiModal.jsx';
 import { LastTest, TestModal } from './ConnectionTest.jsx';
+import KpiSection from './KpiSection.jsx';
 import { phaseOf } from './Overview.jsx';
 
 const SCHEDULE = { manual: 'Manual only', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
@@ -112,12 +113,7 @@ export default function ProjectDetail({ project, secrets, api }) {
         )}
       </section>
 
-      <section className="section">
-        <div className="section-head"><h2>KPIs & charts</h2></div>
-        <div className="next-card">
-          <p><strong>Next step.</strong> Once the APIs are in place, the KPIs (what to measure, how to calculate, targets) and the diagrams for this project will be defined here.</p>
-        </div>
-      </section>
+      <KpiSection project={project} api={api} />
 
       {editing && (
         <ProjectModal
