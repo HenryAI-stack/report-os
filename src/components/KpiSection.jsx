@@ -12,6 +12,14 @@ const RUN_TEXT = {
   reading: 'Loading the results…',
 };
 
+const OPEN_KEY = (id) => `report-os:kpi-open:${id}`;
+function readOpen(projectId) {
+  try { return JSON.parse(localStorage.getItem(OPEN_KEY(projectId)) || '[]'); } catch { return []; }
+}
+function writeOpen(projectId, ids) {
+  try { localStorage.setItem(OPEN_KEY(projectId), JSON.stringify(ids)); } catch { /* storage unavailable */ }
+}
+
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const sameDefinition = (k, r) => r && r.template === k.template && r.apiId === k.apiId && JSON.stringify(r.options || {}) === JSON.stringify(k.options || {});
 
@@ -20,10 +28,19 @@ export default function KpiSection({ project, api }) {
   const [run, setRun] = useState(null); // { state, started } | { error, runUrl }
   const [modal, setModal] = useState(null); // 'new' | kpi
   const [removing, setRemoving] = useState(null);
+  const [open, setOpen] = useState(() => readOpen(project.id));
   const alive = useRef(true);
   const latest = useRef(project);
   latest.current = project;
   useEffect(() => () => { alive.current = false; }, []);
+
+  useEffect(() => { setOpen(readOpen(project.id)); }, [project.id]);
+  const toggle = (id) => setOpen((cur) => {
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+    writeOpen(project.id, next);
+    return next;
+  });
+  const setAll = (ids) => { writeOpen(project.id, ids); setOpen(ids); };
 
   useEffect(() => {
     let cancel = false;
@@ -58,6 +75,11 @@ export default function KpiSection({ project, api }) {
       <div className="section-head">
         <h2>KPIs & charts <span className="count">{kpis.length}</span></h2>
         <div className="actions">
+          {kpis.length > 1 && (
+            open.length < kpis.length
+              ? <button className="btn ghost" onClick={() => setAll(kpis.map((k) => k.id))}>Expand all</button>
+              : <button className="btn ghost" onClick={() => setAll([])}>Collapse all</button>
+          )}
           {!!kpis.length && (
             <button className="btn" onClick={() => refresh()} disabled={running} title="Recalculate all KPIs from the live data">
               {running ? 'Refreshing…' : '↻ Refresh data'}
@@ -101,6 +123,8 @@ export default function KpiSection({ project, api }) {
               stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
               loading={snap.loading}
               dim={running}
+              open={open.includes(k.id)}
+              onToggle={() => toggle(k.id)}
               onEdit={() => setModal(k)}
               onRemove={() => setRemoving(k)}
             />
@@ -130,19 +154,59 @@ export default function KpiSection({ project, api }) {
   );
 }
 
-function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
+const fmtValue = (h) => (h?.value == null ? '—' : `${h.value}`);
+const fmtUnit = (h) => (!h?.unit ? '' : h.unit === '%' ? '%' : ` ${h.unit}`);
+
+function KpiTile({ kpi, result, stale, loading, dim, onToggle }) {
+  const st = result ? STATUS_META[result.status] || STATUS_META.none : null;
+  const h = result?.headline;
+  return (
+    <article className={`card kpi-card kpi-tile status-${result?.status || 'none'} ${dim ? 'is-dim' : ''}`}>
+      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${st ? `, ${st.label}` : ''}. Show details`}>
+        <span className="kpi-tile-top">
+          <span className="kpi-tile-name">{kpi.name}</span>
+          <span className="kpi-chevron" aria-hidden="true">▾</span>
+        </span>
+        {!result ? (
+          <span className="muted small">{loading ? 'Loading…' : 'Not calculated yet'}</span>
+        ) : result.status === 'error' ? (
+          <span className="error-text small">Error — open for details</span>
+        ) : (
+          <>
+            <span className="kpi-tile-figure">
+              <span className="kpi-tile-value">{fmtValue(h)}</span>
+              <span className="kpi-unit">{fmtUnit(h).trim()}</span>
+            </span>
+            <span className="kpi-tile-meta">
+              <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>
+              <DeltaBadge d={h?.delta} compact />
+            </span>
+          </>
+        )}
+        {stale && <span className="small kpi-tile-stale">Settings changed — refresh</span>}
+      </button>
+    </article>
+  );
+}
+
+function KpiCard(props) {
+  if (!props.open) return <KpiTile {...props} />;
+  return <KpiFull {...props} />;
+}
+
+function KpiFull({ kpi, result, stale, loading, dim, onToggle, onEdit, onRemove }) {
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
   const tpl = templateById('peopleos', kpi.template);
   const st = STATUS_META[result?.status] || STATUS_META.none;
   const h = result?.headline;
 
   return (
-    <article className={`card kpi-card ${dim ? 'is-dim' : ''}`}>
+    <article className={`card kpi-card is-open ${dim ? 'is-dim' : ''}`}>
       <header className="kpi-head">
-        <div className="kpi-title">
-          <h3>{kpi.name}</h3>
+        <button className="kpi-title kpi-title-btn" onClick={onToggle} aria-expanded="true" title="Collapse">
+          <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> {kpi.name}</h3>
           <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>
-        </div>
+        </button>
         <div className="kpi-head-right">
           {result && <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>}
           <button className="btn ghost sm" onClick={onEdit}>Edit</button>
@@ -212,17 +276,17 @@ function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
   );
 }
 
-function DeltaBadge({ d }) {
+function DeltaBadge({ d, compact }) {
   if (!d) return null;
-  if (d.value == null) return <div className="kpi-delta neutral">No comparison {d.label.replace(/^vs /, 'with ')}{d.note ? ` — ${d.note}` : ''}</div>;
+  if (d.value == null) return compact ? null : <div className="kpi-delta neutral">No comparison {d.label.replace(/^vs /, 'with ')}{d.note ? ` — ${d.note}` : ''}</div>;
   const dir = d.value > 0 ? 'up' : d.value < 0 ? 'down' : 'flat';
   const tone = dir === 'flat' || !d.better ? 'neutral' : dir === d.better ? 'good' : 'bad';
   const arrow = { up: '▲', down: '▼', flat: '=' }[dir];
   const word = { good: 'better', bad: 'worse', neutral: dir === 'flat' ? 'unchanged' : 'change' }[tone];
   const unit = d.unit === 'pts' ? ' pts' : d.unit === 'h' ? ' h' : ` ${d.unit}`;
   return (
-    <div className={`kpi-delta ${tone}`} title={`Previous: ${d.previous}${d.unit === 'pts' ? '%' : unit}`}>
-      <span aria-hidden="true">{arrow}</span> {dir === 'flat' ? '±0' : `${d.value > 0 ? '+' : ''}${d.value}`}{unit} {d.label}
+    <div className={`kpi-delta ${tone} ${compact ? 'compact' : ''}`} title={`${d.label}: previous ${d.previous}${d.unit === 'pts' ? '%' : unit}`}>
+      <span aria-hidden="true">{arrow}</span> {dir === 'flat' ? '±0' : `${d.value > 0 ? '+' : ''}${d.value}`}{unit}{compact ? '' : ` ${d.label}`}
       <span className="sr-only"> ({word})</span>
     </div>
   );
