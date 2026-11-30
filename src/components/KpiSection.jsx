@@ -188,6 +188,7 @@ function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
           {result.extra && (
             <div className="kpi-extra">
               <h4>{result.extra.title}</h4>
+              {result.extra.summary && <p className="small muted kpi-extra-summary">Reasons: {result.extra.summary}</p>}
               {result.extra.rows.length ? <DataTable columns={result.extra.columns} rows={result.extra.rows} /> : <p className="muted small">{result.extra.empty}</p>}
             </div>
           )}

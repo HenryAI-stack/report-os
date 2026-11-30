@@ -498,3 +498,4 @@ select.input { cursor: pointer; }
 .viz-col { outline: none; }
 .viz-col.is-active .viz-row-hit, .viz-col:focus .viz-row-hit { fill: var(--surface-2); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.kpi-extra-summary { margin: 2px 0 6px; }
