@@ -144,7 +144,13 @@ export function demoSnapshot(project, requestId) {
     kpis: (project.kpis || []).map((k) => {
       const fn = FNS[k.template];
       const base = { id: k.id, name: k.name, template: k.template, apiId: k.apiId, chart: k.chart, options: k.options };
-      return fn ? { ...base, ...fn(k.options || {}), source: 'PeopleOS (demo)' } : { ...base, status: 'error', error: 'Unknown template (demo)' };
+      if (!fn) return { ...base, status: 'error', error: 'Unknown template (demo)' };
+      const r = fn(k.options || {});
+      const week = { ...r, headline: { ...r.headline, label: `this week (demo)`, delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous week' } } };
+      const month = k.template === 'weekly-coverage'
+        ? { ...r, chart: r.trend.chart, table: r.trend.table, trend: null, headline: { ...r.headline, value: 98.9, label: 'this month (demo)', delta: { value: -1.1, previous: 100, unit: 'pts', better: 'up', label: 'vs previous month' } } }
+        : { ...r, headline: { ...r.headline, value: typeof r.headline.value === 'number' ? Math.round(r.headline.value * (k.template === 'workload-hours' ? 4.2 : 1.1) * 10) / 10 : r.headline.value, label: 'this month (demo)', delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous month' } } };
+      return { ...base, views: { week, month }, source: 'PeopleOS (demo)' };
     }),
   };
 }

@@ -186,9 +186,9 @@ export function RangeChart({ chart }) {
   return (
     <div className="viz">
       <div className="viz-legend">
-        <span className="viz-legend-item"><svg width="34" height="10" aria-hidden="true"><line x1="5" y1="5" x2="29" y2="5" stroke="var(--viz-ink)" strokeWidth="4" strokeLinecap="round" opacity="0.45" /><circle cx="5" cy="5" r="4" fill="var(--viz-ink)" /><circle cx="29" cy="5" r="4" fill="var(--viz-ink)" /></svg>min – max hours per week</span>
+        <span className="viz-legend-item"><svg width="34" height="10" aria-hidden="true"><line x1="5" y1="5" x2="29" y2="5" stroke="var(--viz-ink)" strokeWidth="4" strokeLinecap="round" opacity="0.45" /><circle cx="5" cy="5" r="4" fill="var(--viz-ink)" /><circle cx="29" cy="5" r="4" fill="var(--viz-ink)" /></svg>{chart.rangeLabel || 'min – max hours per week'}</span>
         <span className="viz-legend-item"><svg width="10" height="12" aria-hidden="true"><line x1="5" y1="1" x2="5" y2="11" stroke="var(--viz-ink)" strokeWidth="2" /></svg>average</span>
-        <span className="viz-legend-item"><span className="viz-flag">⚠</span>above {cap} h</span>
+        {cap != null && <span className="viz-legend-item"><span className="viz-flag">⚠</span>above {cap} h</span>}
       </div>
       <div className="viz-plot" ref={ref}>
         <svg width={width} height={H} role="img" aria-label="Weekly hours per person: minimum, average and maximum">
@@ -232,11 +232,11 @@ export function RangeChart({ chart }) {
         {hover && (
           <Tooltip x={x(hover.max)} y={layout.find((r) => r.item === hover).y} width={width}>
             <div className="viz-tip-title">{hover.label} · {hover.group}</div>
-            <div className="viz-tip-row"><strong>{hover.min} h</strong><span>lowest week</span></div>
+            <div className="viz-tip-row"><strong>{hover.min} h</strong><span>lowest</span></div>
             <div className="viz-tip-row"><strong>{hover.avg} h</strong><span>average</span></div>
             <div className="viz-tip-row"><strong>{hover.max} h</strong><span>highest ({hover.maxWeek})</span></div>
-            <div className="viz-tip-row"><strong>{hover.total} h</strong><span>in {hover.weeks} weeks</span></div>
-            {hover.overCap > 0 && <div className="viz-tip-row warn">⚠ {hover.overCap} week{hover.overCap > 1 ? 's' : ''} above {cap} h</div>}
+            <div className="viz-tip-row"><strong>{hover.total} h</strong><span>in total ({hover.weeks} periods)</span></div>
+            {cap != null && hover.overCap > 0 && <div className="viz-tip-row warn">⚠ {hover.overCap} week{hover.overCap > 1 ? 's' : ''} above {cap} h</div>}
           </Tooltip>
         )}
       </div>

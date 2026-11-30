@@ -20,6 +20,14 @@ function writeOpen(projectId, ids) {
   try { localStorage.setItem(OPEN_KEY(projectId), JSON.stringify(ids)); } catch { /* storage unavailable */ }
 }
 
+const VIEW_KEY = (id) => `report-os:kpi-view:${id}`;
+function readView(projectId) {
+  try { return localStorage.getItem(VIEW_KEY(projectId)) === 'month' ? 'month' : 'week'; } catch { return 'week'; }
+}
+function writeView(projectId, v) {
+  try { localStorage.setItem(VIEW_KEY(projectId), v); } catch { /* storage unavailable */ }
+}
+
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const sameDefinition = (k, r) => r && r.template === k.template && r.apiId === k.apiId && JSON.stringify(r.options || {}) === JSON.stringify(k.options || {});
 
@@ -29,12 +37,14 @@ export default function KpiSection({ project, api }) {
   const [modal, setModal] = useState(null); // 'new' | kpi
   const [removing, setRemoving] = useState(null);
   const [open, setOpen] = useState(() => readOpen(project.id));
+  const [view, setView] = useState(() => readView(project.id));
   const alive = useRef(true);
   const latest = useRef(project);
   latest.current = project;
   useEffect(() => () => { alive.current = false; }, []);
 
-  useEffect(() => { setOpen(readOpen(project.id)); }, [project.id]);
+  useEffect(() => { setOpen(readOpen(project.id)); setView(readView(project.id)); }, [project.id]);
+  const chooseView = (v) => { setView(v); writeView(project.id, v); };
   const toggle = (id) => setOpen((cur) => {
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
     writeOpen(project.id, next);
@@ -75,6 +85,13 @@ export default function KpiSection({ project, api }) {
       <div className="section-head">
         <h2>KPIs & charts <span className="count">{kpis.length}</span></h2>
         <div className="actions">
+          {!!kpis.length && (
+            <div className="segmented" role="group" aria-label="Show values per">
+              {[['week', 'Weekly'], ['month', 'Monthly']].map(([v, label]) => (
+                <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => chooseView(v)}>{label}</button>
+              ))}
+            </div>
+          )}
           {kpis.length > 1 && (
             open.length < kpis.length
               ? <button className="btn ghost" onClick={() => setAll(kpis.map((k) => k.id))}>Expand all</button>
@@ -124,6 +141,7 @@ export default function KpiSection({ project, api }) {
               loading={snap.loading}
               dim={running}
               open={open.includes(k.id)}
+              view={view}
               onToggle={() => toggle(k.id)}
               onEdit={() => setModal(k)}
               onRemove={() => setRemoving(k)}
@@ -157,7 +175,10 @@ export default function KpiSection({ project, api }) {
 const fmtValue = (h) => (h?.value == null ? '—' : `${h.value}`);
 const fmtUnit = (h) => (!h?.unit ? '' : h.unit === '%' ? '%' : ` ${h.unit}`);
 
-function KpiTile({ kpi, result, stale, loading, dim, onToggle }) {
+const pickView = (result, view) => (result?.views ? { ...result, ...result.views[view] } : result);
+
+function KpiTile({ kpi, result: raw, view, stale, loading, dim, onToggle }) {
+  const result = pickView(raw, view);
   const st = result ? STATUS_META[result.status] || STATUS_META.none : null;
   const h = result?.headline;
   return (
@@ -177,6 +198,7 @@ function KpiTile({ kpi, result, stale, loading, dim, onToggle }) {
               <span className="kpi-tile-value">{fmtValue(h)}</span>
               <span className="kpi-unit">{fmtUnit(h).trim()}</span>
             </span>
+            <span className="kpi-tile-sub">{raw?.views ? (view === 'week' ? 'this week' : 'this month') : h?.label}</span>
             <span className="kpi-tile-meta">
               <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>
               <DeltaBadge d={h?.delta} compact />
@@ -194,7 +216,8 @@ function KpiCard(props) {
   return <KpiFull {...props} />;
 }
 
-function KpiFull({ kpi, result, stale, loading, dim, onToggle, onEdit, onRemove }) {
+function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove }) {
+  const result = pickView(raw, view);
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
   const tpl = templateById('peopleos', kpi.template);
   const st = STATUS_META[result?.status] || STATUS_META.none;
@@ -238,7 +261,12 @@ function KpiFull({ kpi, result, stale, loading, dim, onToggle, onEdit, onRemove 
                 ))}
               </dl>
             </div>
-            {kpi.chart !== 'table' && <div className="kpi-chart"><KpiChart chart={result.chart} /></div>}
+            {kpi.chart !== 'table' && (
+              <div className="kpi-chart">
+                {result.chart?.title && <h4 className="kpi-chart-title">{result.chart.title}</h4>}
+                <KpiChart chart={result.chart} />
+              </div>
+            )}
           </div>
 
           {result.trend && (
