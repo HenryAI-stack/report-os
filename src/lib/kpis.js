@@ -146,6 +146,52 @@ KPI_TEMPLATES.logicmonitor = [
   },
 ];
 
+KPI_TEMPLATES['servicenow-report'] = [
+  {
+    id: 'sn-mi-count', name: 'Major Incidents',
+    description: 'Major Incidents per week or month by priority, plus how many candidates were proposed and rejected.',
+    charts: [{ id: 'columns', label: 'Columns per week / month' }, { id: 'table', label: 'Table only' }],
+    options: [{ key: 'maxPerPeriod', label: 'Red above … Major Incidents per week / month (optional)', type: 'number', default: '', min: 0, max: 1000 }, ...viewFields],
+  },
+  {
+    id: 'sn-mi-open', name: 'Open Major Incidents',
+    description: 'Major Incidents open right now, how long they have been open, and how many were open at the end of each week or month.',
+    charts: [{ id: 'columns', label: 'Columns per week / month' }, { id: 'table', label: 'Table only' }],
+    options: [{ key: 'maxAgeHours', label: 'Red when one is open longer than (hours)', type: 'number', default: 24, min: 1, max: 10000 }, ...viewFields],
+  },
+  {
+    id: 'sn-mi-resolve', name: 'Major Incident time to resolve',
+    description: 'Median and longest time to resolve Major Incidents per week or month, per priority.',
+    charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
+    options: [
+      { key: 'measureFrom', label: 'Measure from', type: 'select', default: 'opened', options: [{ value: 'opened', label: 'Ticket opened' }, { value: 'promoted', label: 'Declared Major Incident' }] },
+      { key: 'targetHours', label: 'Green when the median is at most (hours)', type: 'number', default: 4, min: 0, max: 1000 },
+      { key: 'warnHours', label: 'Amber up to (hours)', type: 'number', default: 8, min: 0, max: 10000, help: 'Above this is red.' },
+      ...viewFields,
+    ],
+  },
+  {
+    id: 'sn-mi-top', name: 'Top services',
+    description: 'Which services, configuration items or assignment groups have the most Major Incidents.',
+    charts: [{ id: 'stacked', label: 'Bars per service' }, { id: 'table', label: 'Table only' }],
+    options: [
+      { key: 'groupBy', label: 'Group by', type: 'select', default: 'service', options: [{ value: 'service', label: 'Service' }, { value: 'ci', label: 'Configuration item' }, { value: 'group', label: 'Assignment group' }] },
+      { key: 'topN', label: 'Show the top …', type: 'number', default: 8, min: 3, max: 30 },
+      ...viewFields,
+    ],
+  },
+  {
+    id: 'sn-mi-triage', name: 'Time to declare',
+    description: 'How quickly it is decided whether an incident is a Major Incident: proposal → promotion, and ticket opened → declared.',
+    charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
+    options: [
+      { key: 'targetMinutes', label: 'Green when the median decision takes at most (minutes)', type: 'number', default: 15, min: 0, max: 10000 },
+      { key: 'warnMinutes', label: 'Amber up to (minutes)', type: 'number', default: 30, min: 0, max: 10000, help: 'Above this is red.' },
+      ...viewFields,
+    ],
+  },
+];
+
 export const templatesFor = (type) => KPI_TEMPLATES[type] || [];
 export const templateById = (type, id) => (type ? templatesFor(type) : Object.values(KPI_TEMPLATES).flat()).find((t) => t.id === id);
 export const defaultOptions = (t) => Object.fromEntries(t.options.map((o) => [o.key, o.default ?? (o.type === 'chips' ? [] : '')]));

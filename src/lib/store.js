@@ -244,3 +244,19 @@ export async function runReport(project, mode, onStatus = () => {}) {
   await gh.dispatchWorkflow(COLLECT_WORKFLOW, { project_id: project.id, request_id: requestId, mode });
   return waitForResult({ workflow: COLLECT_WORKFLOW, path: `reports/${project.id}/${mode === 'test' ? 'last-test' : 'last'}.json`, requestId, onStatus, label: 'report', timeoutMs: 15 * 60 * 1000 });
 }
+
+// ---- ServiceNow Major Incident list uploaded by hand (CSV export) ----
+
+/** Stores a CSV export for a "ServiceNow Major Incidents (emailed report)" connection; the KPI job uses the newer of email and upload. */
+export async function uploadServiceNowCsv(projectId, apiId, file) {
+  if (file.size > 900 * 1024) throw new Error('The file is larger than 900 KB — filter the list to Major Incidents of the last 13 months.');
+  const csv = await file.text();
+  if (!csv.trim().includes(',') && !csv.includes(';')) throw new Error('This does not look like a CSV file. In ServiceNow use Export → CSV.');
+  const data = { at: new Date().toISOString(), filename: file.name, csv };
+  if (useMemory()) return data;
+  const path = `inbox/servicenow/${projectId}-${apiId}/upload.json`;
+  let sha;
+  try { sha = (await gh.readJson(path)).sha; } catch (e) { if (e.status !== 404) throw e; }
+  await gh.writeJson(path, data, sha, `Upload ServiceNow list for ${projectId}`);
+  return data;
+}

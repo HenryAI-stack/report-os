@@ -157,7 +157,7 @@ function groupRows(items) {
   const out = [];
   let last = null;
   items.forEach((it) => {
-    if (it.group !== last) { out.push({ header: it.group }); last = it.group; }
+    if (it.group !== last) { if (it.group) out.push({ header: it.group }); last = it.group; }
     out.push({ item: it });
   });
   return out;
@@ -260,7 +260,7 @@ export function StackedBarChart({ chart }) {
   let yPos = 6;
   const layout = rows.map((r) => { const y0 = yPos; yPos += r.header ? HEAD : ROW; return { ...r, y: y0 }; });
   const H = yPos + AXIS;
-  const keys = chart.keys.map((k) => ({ ...k, color: ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
+  const keys = chart.keys.map((k) => ({ ...k, color: k.color ? `var(--${k.color})` : ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
 
   // last segment: square at the baseline, 4px rounded data-end
   const endPath = (x0, x1, y0, h) => {
@@ -272,7 +272,7 @@ export function StackedBarChart({ chart }) {
     <div className="viz">
       <Legend items={keys.map((k) => ({ name: k.label, color: k.color }))} kind="rect" />
       <div className="viz-plot" ref={ref}>
-        <svg width={width} height={H} role="img" aria-label={`Stacked bars: ${keys.map((k) => k.label).join(', ')} per person`}>
+        <svg width={width} height={H} role="img" aria-label={`Stacked bars: ${keys.map((k) => k.label).join(', ')} per row`}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={x(t)} x2={x(t)} y1={4} y2={H - AXIS} className="viz-grid" />

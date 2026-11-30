@@ -4,6 +4,7 @@ import { Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
 import ProjectModal from './ProjectModal.jsx';
 import ApiModal from './ApiModal.jsx';
 import { LastTest, TestModal } from './ConnectionTest.jsx';
+import { uploadServiceNowCsv } from '../lib/store.js';
 import KpiSection from './KpiSection.jsx';
 import ReportSection from './ReportSection.jsx';
 import { phaseOf } from './Overview.jsx';
@@ -103,6 +104,17 @@ export default function ProjectDetail({ project, secrets, api }) {
                     {a.type !== 'manual' && <LastTest lastTest={a.lastTest} />}
                   </div>
                   <div className="row-actions">
+                    {a.type === 'servicenow-report' && (
+                      <label className="btn ghost sm" title="Upload a CSV export of the Major Incident list (Export → CSV in ServiceNow)">
+                        Upload CSV
+                        <input type="file" accept=".csv,text/csv" hidden onChange={async (e) => {
+                          const file = e.target.files?.[0]; e.target.value = '';
+                          if (!file) return;
+                          try { await uploadServiceNowCsv(project.id, a.id, file); api.toast(`Uploaded ${file.name} — checking it now`); setTesting(a); }
+                          catch (err) { api.toast(`Upload failed: ${err.message}`, 'error'); }
+                        }} />
+                      </label>
+                    )}
                     {a.type !== 'manual' && <button className="btn sm" onClick={() => setTesting(a)}>Test</button>}
                     <button className="btn ghost sm" onClick={() => setApiModal(a)}>Edit</button>
                     <button className="btn ghost sm danger-text" onClick={() => setRemoving(a)}>Remove</button>

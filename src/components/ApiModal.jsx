@@ -86,7 +86,8 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
   const secretStored = !!secretName && (!!secretSavedHere || (secrets ? secrets.includes(secretName) : !!existing?.secretSetAt));
   const secretName2 = auth.secret2 ? `${secretName}_2` : '';
   const secret2Stored = !!secretName2 && (secret2SavedHere || (secrets ? secrets.includes(secretName2) : !!existing?.secretSetAt));
-  const toggleOption = (key, value) => {
+  const toggleOption = (key, value, single) => {
+    if (single) return setF({ ...f, settings: { ...f.settings, [key]: value } });
     const cur = String(f.settings[key] || '').split(',').map((x) => x.trim()).filter(Boolean);
     const next = cur.includes(value) ? cur.filter((x) => x !== value) : [...cur, value];
     setF({ ...f, settings: { ...f.settings, [key]: next.join(', ') } });
@@ -291,7 +292,7 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
                 {s.options.map((o) => {
                   const on = String(f.settings[s.key] || '').split(',').map((x) => x.trim()).includes(o.value);
                   return (
-                    <button type="button" key={o.value} className={`option-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleOption(s.key, o.value)}>
+                    <button type="button" key={o.value} className={`option-chip ${on ? 'on' : ''}`} aria-pressed={on} onClick={() => toggleOption(s.key, o.value, s.single)}>
                       {on ? '✓ ' : ''}{o.label}
                     </button>
                   );

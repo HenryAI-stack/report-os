@@ -40,7 +40,8 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
     setErr('');
     if (template?.id === 'weekly-coverage' && Number(options.warn) > Number(options.target)) return setErr('The amber threshold must not be above the green threshold.');
     if (template?.id === 'lm-acknowledgement' && Number(options.warnRate) > Number(options.targetRate)) return setErr('The amber threshold must not be above the green threshold.');
-    if (template?.id === 'lm-resolve-time' && Number(options.warnHours) < Number(options.targetHours)) return setErr('The amber limit must not be below the green limit.');
+    if (['lm-resolve-time', 'sn-mi-resolve'].includes(template?.id) && Number(options.warnHours) < Number(options.targetHours)) return setErr('The amber limit must not be below the green limit.');
+    if (template?.id === 'sn-mi-triage' && Number(options.warnMinutes) < Number(options.targetMinutes)) return setErr('The amber limit must not be below the green limit.');
     if (template?.options.some((x) => x.key === 'severities') && !(options.severities || []).length) return setErr('Select at least one severity.');
     if (template?.id === 'utilization') {
       const [aLo, gLo, gHi, aHi] = ['amberMin', 'greenMin', 'greenMax', 'amberMax'].map((k) => Number(options[k]));
@@ -67,7 +68,7 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
   if (!sources.length) {
     return (
       <Modal title="Add KPI" onClose={onClose} footer={<button className="btn primary" onClick={onClose}>OK</button>}>
-        <p>KPIs need a connection that report-os can calculate from. Add a <strong>PeopleOS</strong> or <strong>LogicMonitor</strong> API connection to this project first — more sources will follow.</p>
+        <p>KPIs need a connection that report-os can calculate from. Add a <strong>PeopleOS</strong>, <strong>LogicMonitor</strong> or <strong>ServiceNow Major Incidents</strong> connection to this project first — more sources will follow.</p>
       </Modal>
     );
   }

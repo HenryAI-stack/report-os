@@ -170,7 +170,32 @@ const lmDemo = {
   }),
 };
 
-const FNS = { ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
+const PK = [{ key: 'P1', label: 'P1', color: 'sev-critical' }, { key: 'P2', label: 'P2', color: 'sev-error' }, { key: 'P3', label: 'P3', color: 'sev-warning' }];
+const pcols = (rows) => rows.map(([label, a, b, c]) => ({ label, values: { P1: a, P2: b, P3: c }, total: a + b + c }));
+const snDemo = {
+  'sn-mi-count': () => ({ status: 'info', headline: { value: 10, unit: 'incidents', label: 'major incidents this month', delta: { value: 4, previous: 6, unit: '', better: 'down', label: 'vs previous month' } },
+    facts: [{ label: 'P1 this month', value: 3 }, { label: 'P2 this month', value: 5 }, { label: 'Proposed as candidates this month', value: 10 }, { label: 'Candidates rejected this month', value: 1 }],
+    chart: { kind: 'columns', unit: 'incidents', keys: PK, title: 'Major Incidents per month, by priority', items: pcols([['Jun 26', 4, 7, 1], ['Jul 26', 5, 8, 0], ['Aug 26', 3, 9, 2], ['Sep 26', 4, 8, 0], ['Oct 26', 4, 2, 0], ['Nov 26', 3, 5, 2]]) },
+    table: { columns: ['Month', 'Total'], rows: [['Nov 26', 10]] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
+  'sn-mi-open': () => ({ status: 'warn', headline: { value: 2, unit: 'open', label: 'open Major Incidents now', delta: { value: 1, previous: 1, unit: '', better: 'down', label: 'vs end of previous month' } },
+    facts: [{ label: 'P1 open', value: 1 }, { label: 'Open longer than 24 h', value: 0 }, { label: 'Longest open', value: 'INC1000083 — 5.2 h' }],
+    chart: { kind: 'columns', unit: 'incidents', keys: PK, title: 'Open at the end of each month', items: pcols([['Jun 26', 0, 1, 0], ['Jul 26', 0, 0, 0], ['Aug 26', 1, 0, 0], ['Sep 26', 0, 1, 0], ['Oct 26', 0, 1, 0], ['Nov 26', 1, 1, 0]]) },
+    table: { columns: ['Month', 'Open'], rows: [['Nov 26', 2]] }, extra: { title: 'Open Major Incidents', columns: ['Number', 'Short description', 'Priority', 'Open for'], rows: [['INC1000083', 'VPN Gateway down', 'P1', '5.2 h'], ['INC1000091', 'SAP ERP slow', 'P2', '1.1 h']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
+  'sn-mi-resolve': () => ({ status: 'warn', headline: { value: 6.6, unit: 'h', label: 'median time to resolve this month', delta: { value: 0.7, previous: 5.9, unit: 'h', better: 'down', label: 'vs previous month' } },
+    facts: [{ label: 'Resolved this month', value: 9 }, { label: 'P1 median', value: '6.6 h' }, { label: 'Longest', value: '10.1 h (INC1000086 · SAP ERP)' }],
+    chart: { kind: 'line', unit: 'h', categories: MONTHS6, series: [{ name: 'P1 median', values: [5, 7, 6, 12.3, 5.9, 6.6], color: 'sev-critical' }, { name: 'P2 median', values: [6, 5, 7, 5.4, 7.8, 4.5], color: 'sev-error' }, { name: 'All Major Incidents (median)', values: [5.5, 6, 6.5, 6.9, 5.9, 6.6], emphasis: true, color: 'viz-ink' }], reference: [{ value: 4, label: 'Target 4 h', kind: 'target' }], yMin: 0, yMax: 14 },
+    table: { columns: ['Month', 'Median'], rows: [['Nov 26', '6.6 h']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
+  'sn-mi-top': () => ({ status: 'info', headline: { value: 7, unit: 'services', label: 'affected in the last 6 months' },
+    facts: [{ label: 'Most Major Incidents (6 months)', value: 'Exchange Online — 13' }, { label: 'Second', value: 'VPN Gateway — 11' }],
+    chart: { kind: 'stacked', unit: 'incidents', keys: PK, title: 'Top 8 by service, last 6 months', items: [['Exchange Online', 4, 8, 1], ['VPN Gateway', 3, 7, 1], ['SAP ERP', 3, 7, 0], ['Customer Portal', 3, 6, 0], ['Network Core', 2, 5, 1], ['Data Warehouse', 2, 2, 0]].map(([label, a, b, c]) => ({ label, group: '', values: { P1: a, P2: b, P3: c }, total: a + b + c })) },
+    table: { columns: ['Service', 'Major Incidents'], rows: [['Exchange Online', 13]] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
+  'sn-mi-triage': () => ({ status: 'bad', headline: { value: 44, unit: 'min', label: 'median time to decide this month', delta: { value: 19, previous: 25, unit: 'min', better: 'down', label: 'vs previous month' } },
+    facts: [{ label: 'Median ticket opened → declared Major', value: '101 min' }, { label: 'Candidates proposed this month', value: 10 }, { label: 'Accepted / rejected / still open', value: '8 / 1 / 1' }],
+    chart: { kind: 'line', unit: 'min', categories: MONTHS6, series: [{ name: 'Proposal → decision (median)', values: [38, 41, 30, 45, 25, 44], emphasis: true, color: 'viz-ink' }, { name: 'Ticket opened → declared (median)', values: [80, 95, 70, 90, 72, 101], color: 'viz-1' }], reference: [{ value: 15, label: 'Target 15 min', kind: 'target' }], yMin: 0, yMax: 120 },
+    table: { columns: ['Month', 'Median'], rows: [['Nov 26', '44 min']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
+};
+
+const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {
   return {
@@ -181,7 +206,7 @@ export function demoSnapshot(project, requestId) {
       if (!fn) return { ...base, status: 'error', error: 'Unknown template (demo)' };
       const r = fn(k.options || {});
       const week = { ...r, headline: { ...r.headline, label: `this week (demo)`, delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous week' } } };
-      const lm = k.template.startsWith('lm-');
+      const lm = k.template.startsWith('lm-') || k.template.startsWith('sn-');
       const month = lm ? week && { ...r, headline: { ...r.headline, label: 'this month (demo)', delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous month' } } }
         : k.template === 'weekly-coverage'
         ? { ...r, chart: r.trend.chart, table: r.trend.table, trend: null, headline: { ...r.headline, value: 98.9, label: 'this month (demo)', delta: { value: -1.1, previous: 100, unit: 'pts', better: 'up', label: 'vs previous month' } } }

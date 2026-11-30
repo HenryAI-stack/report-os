@@ -261,7 +261,7 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               <span className="kpi-tile-value">{fmtValue(h)}</span>
               <span className="kpi-unit">{fmtUnit(h).trim()}</span>
             </span>
-            <span className="kpi-tile-sub">{raw?.views ? (view === 'week' ? 'this week' : 'this month') : h?.label}</span>
+            <span className="kpi-tile-sub">{raw?.views && (!h?.label || /this (week|month)/.test(h.label)) ? (view === 'week' ? 'this week' : 'this month') : h?.label}</span>
             <span className="kpi-tile-meta">
               <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>
               <DeltaBadge d={h?.delta} compact />

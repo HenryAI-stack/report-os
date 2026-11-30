@@ -136,6 +136,19 @@ export const CONNECTORS = [
     docs: 'https://developer.servicenow.com/dev.do#!/reference/api/latest/rest/c_TableAPI',
   },
   {
+    id: 'servicenow-report', name: 'ServiceNow Major Incidents (emailed report)', category: 'ops',
+    blurb: 'No API needed: a scheduled ServiceNow report emails the Major Incident list as CSV to your Gmail — or upload an export.',
+    baseUrl: 'imaps://imap.gmail.com', fixedBaseUrl: true, auth: ['none'],
+    settings: [
+      { key: 'subject', label: 'Email subject of the scheduled report', placeholder: 'reportOS Major Incidents', help: 'The subject you give the scheduled report in ServiceNow. Leave empty to work with uploaded CSV files only.' },
+      { key: 'fromFilter', label: 'Sender address (optional)', placeholder: 'yourcompany@service-now.com', help: 'Only accept report emails from this address.' },
+      { key: 'maxAgeDays', label: 'Ignore emails older than (days)', placeholder: '14', default: '14' },
+      { key: 'timeZone', label: 'Time zone of the dates in the export', placeholder: 'Europe/Vienna', default: 'Europe/Vienna', help: 'Your time zone in your ServiceNow profile (dates are exported in it).' },
+      { key: 'dateFormat', label: 'Date format in the export', default: 'auto', single: true, options: [{ value: 'auto', label: 'Detect' }, { value: 'dmy', label: 'Day before month (31.12.2026)' }, { value: 'mdy', label: 'Month before day (12/31/2026)' }] },
+    ],
+    docs: 'https://www.servicenow.com/docs/r/now-intelligence/reporting/t_ScheduleAReport.html',
+  },
+  {
     id: 'prometheus', name: 'Prometheus', category: 'ops',
     blurb: 'Availability, latency, error rates via PromQL.',
     baseUrl: 'https://prometheus.example.com', auth: ['none', 'bearer', 'basic'],
