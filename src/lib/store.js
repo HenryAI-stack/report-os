@@ -160,7 +160,7 @@ export async function runCollect(project, onStatus = () => {}) {
     if (e.status === 404) throw new Error('Collect workflow not found in report-os-data (or the token lacks Actions: write).');
     throw e;
   }
-  return waitForResult({ workflow: COLLECT_WORKFLOW, path: `snapshots/${project.id}/latest.json`, requestId, onStatus, label: 'collection', timeoutMs: 6 * 60 * 1000 });
+  return waitForResult({ workflow: COLLECT_WORKFLOW, path: `snapshots/${project.id}/latest.json`, requestId, onStatus, label: 'collection', timeoutMs: 15 * 60 * 1000 });
 }
 
 export async function secretNames() {
