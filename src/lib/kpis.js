@@ -81,8 +81,72 @@ export const KPI_TEMPLATES = {
   ],
 };
 
+const sevField = (dflt) => ({
+  key: 'severities', label: 'Severities', type: 'chips', default: dflt,
+  options: [{ value: 'critical', label: 'Critical' }, { value: 'error', label: 'Error' }, { value: 'warning', label: 'Warning' }],
+});
+const sdtField = { key: 'excludeSdt', label: 'Leave out alerts raised during scheduled downtime (SDT)', type: 'toggle', default: true };
+
+KPI_TEMPLATES.logicmonitor = [
+  {
+    id: 'lm-open-alerts',
+    name: 'Open alerts',
+    description: 'Alerts open right now by severity, alerts open for a long time, and how many were open at the end of each week or month.',
+    charts: [{ id: 'columns', label: 'Columns per week / month' }, { id: 'table', label: 'Table only' }],
+    options: [
+      sevField(['critical', 'error', 'warning']),
+      { key: 'maxCritical', label: 'Red when more critical alerts are open than', type: 'number', default: 0, min: 0, max: 100000 },
+      { key: 'maxError', label: 'Amber when more error alerts are open than (optional)', type: 'number', default: '', min: 0, max: 100000 },
+      { key: 'staleDays', label: 'Count alerts open longer than … days', type: 'number', default: 30, min: 1, max: 3650 },
+      { key: 'maxStale', label: 'Amber when more long-open alerts than (optional)', type: 'number', default: '', min: 0, max: 100000 },
+      sdtField,
+      ...viewFields,
+    ],
+  },
+  {
+    id: 'lm-alert-volume',
+    name: 'Alert volume',
+    description: 'New alerts per week or month by severity, with the noisiest devices and datasources.',
+    charts: [{ id: 'columns', label: 'Columns per week / month' }, { id: 'table', label: 'Table only' }],
+    options: [
+      sevField(['critical', 'error', 'warning']),
+      { key: 'maxPerPeriod', label: 'Red above … new alerts per week / month (optional)', type: 'number', default: '', min: 0, max: 1000000 },
+      { key: 'topN', label: 'Show the top … devices and datasources', type: 'number', default: 10, min: 3, max: 50 },
+      sdtField,
+      ...viewFields,
+    ],
+  },
+  {
+    id: 'lm-resolve-time',
+    name: 'Time to resolve',
+    description: 'Median and 90th-percentile time from alert start to clear, per severity, for alerts cleared in each week or month.',
+    charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
+    options: [
+      sevField(['critical', 'error']),
+      { key: 'targetHours', label: 'Green when the median is at most (hours)', type: 'number', default: 4, min: 0, max: 1000 },
+      { key: 'warnHours', label: 'Amber up to (hours)', type: 'number', default: 24, min: 0, max: 10000, help: 'Above this is red.' },
+      sdtField,
+      ...viewFields,
+    ],
+  },
+  {
+    id: 'lm-acknowledgement',
+    name: 'Acknowledgement',
+    description: 'Share of alerts acknowledged and median time to acknowledge, per week or month.',
+    charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
+    options: [
+      sevField(['critical', 'error']),
+      { key: 'minOpenMinutes', label: 'Ignore alerts that cleared by themselves within … minutes', type: 'number', default: 15, min: 0, max: 1440 },
+      { key: 'targetRate', label: 'Green at or above (%)', type: 'number', default: 90, min: 0, max: 100 },
+      { key: 'warnRate', label: 'Amber at or above (%)', type: 'number', default: 70, min: 0, max: 100, help: 'Below this is red.' },
+      sdtField,
+      ...viewFields,
+    ],
+  },
+];
+
 export const templatesFor = (type) => KPI_TEMPLATES[type] || [];
-export const templateById = (type, id) => templatesFor(type).find((t) => t.id === id);
+export const templateById = (type, id) => (type ? templatesFor(type) : Object.values(KPI_TEMPLATES).flat()).find((t) => t.id === id);
 export const defaultOptions = (t) => Object.fromEntries(t.options.map((o) => [o.key, o.default ?? (o.type === 'chips' ? [] : '')]));
 
 export const STATUS_META = {

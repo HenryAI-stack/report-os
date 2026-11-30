@@ -570,3 +570,6 @@ select.input { cursor: pointer; }
 .kpi-drag-ghost .kpi-tile { box-shadow: var(--shadow); border-color: var(--accent); }
 .kpi-drag-ghost .kpi-grip { opacity: 1; }
 @media (hover: none) { .kpi-grip { opacity: 0.7; } }
+
+/* severity colors (status palette: critical / serious / warning — same in both themes; always shown with a label) */
+:root { --sev-critical: #dc3c3d; --sev-error: #f18a59; --sev-warning: #fbb315; }

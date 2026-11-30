@@ -296,7 +296,7 @@ function KpiCard(props) {
 function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip }) {
   const result = pickView(raw, view);
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
-  const tpl = templateById('peopleos', kpi.template);
+  const tpl = templateById(null, kpi.template);
   const st = STATUS_META[result?.status] || STATUS_META.none;
   const h = result?.headline;
 

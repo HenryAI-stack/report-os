@@ -136,7 +136,41 @@ function utilizationDemo(o) {
   };
 }
 
-const FNS = { 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
+const SEVK = [{ key: 'critical', label: 'Critical', color: 'sev-critical' }, { key: 'error', label: 'Error', color: 'sev-error' }, { key: 'warning', label: 'Warning', color: 'sev-warning' }];
+const cols = (rows) => rows.map(([label, c, e, w]) => ({ label, values: { critical: c, error: e, warning: w }, total: c + e + w }));
+const lmDemo = {
+  'lm-open-alerts': () => ({
+    status: 'bad', headline: { value: 105, unit: 'open', label: 'open alerts now', delta: { value: 14, previous: 91, unit: 'alerts', better: 'down', label: 'vs end of previous month' } },
+    facts: [{ label: 'Critical open', value: 6 }, { label: 'Error open', value: 19 }, { label: 'Warning open', value: 80 }, { label: 'Open longer than 30 days', value: 88 }, { label: 'Oldest open alert', value: '400 days (APSGPCYDC001P · WMI is not accessible)' }],
+    chart: { kind: 'columns', unit: 'alerts', keys: SEVK, title: 'Open at the end of each month (current month = now)', items: cols([['Jun 26', 2, 8, 40], ['Jul 26', 3, 9, 44], ['Aug 26', 3, 11, 50], ['Sep 26', 4, 13, 56], ['Oct 26', 5, 15, 71], ['Nov 26', 6, 19, 80]]) },
+    table: { columns: ['Month', 'Total open'], rows: [['Nov 26', 105]] },
+    extra: { title: 'Longest-open alerts', columns: ['Device', 'Datasource', 'Severity', 'Days open'], rows: [['APSGPCYDC001P', 'WMI is not accessible', 'Warning', 400], ['USNBKAPCH201Q', 'Tomcat Threads-', 'Warning', 194]] },
+    notes: ['Demo data.'], period: 'Last 6 months (incl. this month)',
+  }),
+  'lm-alert-volume': () => ({
+    status: 'info', headline: { value: 380, unit: 'alerts', label: 'raised this month', delta: { value: -14, previous: 394, unit: 'alerts', better: 'down', label: 'vs previous month' } },
+    facts: [{ label: 'Critical this month', value: 24 }, { label: 'Error this month', value: 78 }, { label: 'Warning this month', value: 278 }, { label: 'Noisiest device', value: 'SRV008 — 161 alerts' }],
+    chart: { kind: 'columns', unit: 'alerts', keys: SEVK, title: 'New alerts per month', items: cols([['Jun 26', 20, 70, 300], ['Jul 26', 26, 81, 290], ['Aug 26', 22, 75, 280], ['Sep 26', 25, 80, 288], ['Oct 26', 28, 84, 282], ['Nov 26', 24, 78, 278]]) },
+    table: { columns: ['Datasource', 'Alerts'], rows: [['Disk Usage', 384], ['WinService-', 379]] },
+    extra: { title: 'Top 10 devices by alerts — last 6 months', columns: ['Device', 'Alerts', 'Critical', 'Error', 'Warning'], rows: [['SRV008', 161, 8, 36, 117], ['SRV003', 152, 12, 34, 106]] },
+    notes: ['Demo data.'], period: 'Last 6 months (incl. this month)',
+  }),
+  'lm-resolve-time': () => ({
+    status: 'good', headline: { value: 2.6, unit: 'h', label: 'median time to resolve this month', delta: { value: -0.3, previous: 2.9, unit: 'h', better: 'down', label: 'vs previous month' } },
+    facts: [{ label: '90% resolved within', value: '13.4 h' }, { label: 'Critical median', value: '48 min (23 cleared)' }, { label: 'Error median', value: '5.3 h (74 cleared)' }],
+    chart: { kind: 'line', unit: 'h', categories: MONTHS6, series: [{ name: 'Critical median', values: [1.1, 0.9, 1, 0.8, 1.2, 0.8], color: 'sev-critical' }, { name: 'Error median', values: [3.4, 3.9, 3.2, 3.1, 3.7, 5.3], color: 'sev-error' }], reference: [{ value: 4, label: 'Target 4 h', kind: 'target' }], yMin: 0, yMax: 7 },
+    table: { columns: ['Month', 'Median'], rows: [['Nov 26', '2.6 h']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)',
+  }),
+  'lm-acknowledgement': () => ({
+    status: 'warn', headline: { value: 75, unit: '%', label: 'acknowledged this month', delta: { value: -12.3, previous: 87.3, unit: 'pts', better: 'up', label: 'vs previous month' } },
+    facts: [{ label: 'Acknowledged this month', value: '69 of 92' }, { label: 'Median time to acknowledge', value: '16 min' }, { label: 'Open and not acknowledged now', value: 10 }],
+    chart: { kind: 'line', unit: '%', categories: MONTHS6, series: [{ name: 'Critical', values: [82, 90, 85, 80, 88, 58], color: 'sev-critical' }, { name: 'Error', values: [79, 84, 80, 78.5, 87, 79.5], color: 'sev-error' }, { name: 'All severities', values: [80, 85, 81, 78.7, 87.3, 75], emphasis: true, color: 'viz-ink' }], reference: [{ value: 90, label: 'Target 90%', kind: 'target' }], yMin: 0, yMax: 100 },
+    trend: { title: 'Median time to acknowledge per month (minutes)', chart: { kind: 'line', unit: 'min', categories: MONTHS6, series: [{ name: 'Median minutes', values: [14, 18, 12, 15, 13, 16], color: 'viz-4' }], yMin: 0, yMax: 30 }, table: { columns: ['Month', 'Median'], rows: [['Nov 26', '16 min']] } },
+    table: { columns: ['Month', 'Rate'], rows: [['Nov 26', '75%']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)',
+  }),
+};
+
+const FNS = { ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {
   return {

@@ -343,7 +343,7 @@ export function ColumnChart({ chart }) {
   const ticks = niceTicks(0, maxTotal, 4);
   const yMax = Math.max(maxTotal, ticks[ticks.length - 1]);
   const y = (v) => m.t + ih - (v / yMax) * ih;
-  const keys = chart.keys.map((k) => ({ ...k, color: ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
+  const keys = chart.keys.map((k) => ({ ...k, color: k.color ? `var(--${k.color})` : ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
   const GAP = 2;
   // top segment: square at the baseline side, 4px rounded data-end on top
   const topPath = (x0, w, yTop, yBot) => {
@@ -370,7 +370,7 @@ export function ColumnChart({ chart }) {
             const active = hover === i;
             return (
               <g key={it.label} className={`viz-col ${active ? 'is-active' : ''}`} tabIndex={0}
-                aria-label={`${it.label}: ${keys.map((k) => `${it.values[k.key]} ${k.label.toLowerCase()}`).join(', ')} days`}
+                aria-label={`${it.label}: ${keys.map((k) => `${it.values[k.key]} ${k.label.toLowerCase()}`).join(', ')} ${chart.unit || ''}`}
                 onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
                 <rect x={m.l + slot * i} y={m.t} width={slot} height={ih} className="viz-row-hit" />
                 {segs.map((k, si) => {
@@ -394,7 +394,7 @@ export function ColumnChart({ chart }) {
             {keys.map((k) => (
               <div key={k.key} className="viz-tip-row">
                 <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={k.color} /></svg>
-                <strong>{chart.items[hover].values[k.key]} days</strong><span>{k.label}</span>
+                <strong>{chart.items[hover].values[k.key]} {chart.unit || ''}</strong><span>{k.label}</span>
               </div>
             ))}
           </Tooltip>
