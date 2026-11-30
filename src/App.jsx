@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { watchAuth, signOut } from './lib/auth.js';
 import { setToken, clearToken, takeLegacyToken, verifyToken } from './lib/github.js';
 import { loadVaultToken, saveVaultToken } from './lib/vault.js';
@@ -6,14 +6,19 @@ import { DEV_BYPASS } from './config.js';
 import * as store from './lib/store.js';
 import Login from './components/Login.jsx';
 import TokenSetup from './components/TokenSetup.jsx';
-import Header from './components/Header.jsx';
+import Sidebar from './components/Sidebar.jsx';
+import Connectors from './components/Connectors.jsx';
+import ProjectModal from './components/ProjectModal.jsx';
+import { Logo } from './components/ui.jsx';
 import Overview from './components/Overview.jsx';
 import ProjectDetail from './components/ProjectDetail.jsx';
 import { Toasts, useToasts } from './components/ui.jsx';
 
 const parseRoute = () => {
   const m = location.hash.match(/^#\/p\/([a-z0-9-]+)/);
-  return m ? { view: 'project', id: m[1] } : { view: 'overview' };
+  if (m) return { view: 'project', id: m[1] };
+  if (location.hash.startsWith('#/connectors')) return { view: 'connectors' };
+  return { view: 'overview' };
 };
 
 export default function App() {
@@ -70,8 +75,12 @@ export default function App() {
 function Workspace({ user, onResetToken }) {
   const [route, setRoute] = useState(parseRoute);
   const [projects, setProjects] = useState([]); // [{data, sha}]
+  const projectsRef = useRef(projects);
+  projectsRef.current = projects;
   const [secrets, setSecrets] = useState(null);
   const [sync, setSync] = useState({ state: 'loading', at: null });
+  const [creating, setCreating] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
   const { toasts, toast } = useToasts();
 
   useEffect(() => {
@@ -126,13 +135,13 @@ function Workspace({ user, onResetToken }) {
 
   const api = useMemo(() => ({
     async save(project, msg) {
-      const current = projects.find((p) => p.data.id === project.id);
+      const current = projectsRef.current.find((p) => p.data.id === project.id);
       const saved = await run(msg, () => store.saveProject(project, current?.sha));
       setProjects((list) => [saved, ...list.filter((p) => p.data.id !== project.id)]);
       return saved.data;
     },
     async remove(project) {
-      const current = projects.find((p) => p.data.id === project.id);
+      const current = projectsRef.current.find((p) => p.data.id === project.id);
       await run(`Deleted “${project.name}”`, () => store.deleteProject(project, current.sha));
       setProjects((list) => list.filter((p) => p.data.id !== project.id));
       setSecrets((s) => s && s.filter((n) => !(project.apis || []).some((a) => a.secretName === n)));
@@ -147,24 +156,57 @@ function Workspace({ user, onResetToken }) {
       setSecrets((s) => s && s.filter((n) => n !== name));
     },
     toast,
-  }), [projects, run, toast]);
+  }), [run, toast]);
 
   const current = route.view === 'project'
     ? projects.find((p) => p.data.id === route.id)?.data
     : null;
 
+  const list = projects.map((p) => p.data);
+
   return (
-    <div className="app">
-      <Header user={user} sync={sync} onRefresh={refresh} onSignOut={signOut} onResetToken={onResetToken} />
-      <main className="main">
-        {route.view === 'project' && current ? (
-          <ProjectDetail project={current} secrets={secrets} api={api} />
-        ) : route.view === 'project' && sync.state === 'loading' ? (
-          <div className="splash inline"><span className="spinner" /></div>
-        ) : (
-          <Overview projects={projects.map((p) => p.data)} user={user} api={api} loading={sync.state === 'loading' && !projects.length} notFound={route.view === 'project'} />
-        )}
-      </main>
+    <div className="shell">
+      <Sidebar
+        user={user}
+        projects={list}
+        route={route}
+        sync={sync}
+        onNew={() => setCreating(true)}
+        onRefresh={refresh}
+        onSignOut={signOut}
+        onResetToken={onResetToken}
+        open={navOpen}
+        onClose={() => setNavOpen(false)}
+      />
+      <div className="content">
+        <div className="mobile-bar">
+          <button className="icon-btn" onClick={() => setNavOpen(true)} aria-label="Open navigation">☰</button>
+          <a href="#/" className="brand"><Logo size={24} /> <span>report-os</span></a>
+        </div>
+        <main className="main">
+          {route.view === 'project' && current ? (
+            <ProjectDetail project={current} secrets={secrets} api={api} />
+          ) : route.view === 'project' && sync.state === 'loading' ? (
+            <div className="splash inline"><span className="spinner" /></div>
+          ) : route.view === 'connectors' ? (
+            <Connectors projects={list} />
+          ) : (
+            <Overview projects={list} user={user} onNew={() => setCreating(true)} loading={sync.state === 'loading' && !projects.length} notFound={route.view === 'project'} />
+          )}
+        </main>
+      </div>
+      {creating && (
+        <ProjectModal
+          user={user}
+          existingIds={list.map((p) => p.id)}
+          onClose={() => setCreating(false)}
+          onSave={async (proj) => {
+            const saved = await api.save(proj, `Created “${proj.name}”`);
+            setCreating(false);
+            location.hash = `#/p/${saved.id}`;
+          }}
+        />
+      )}
       <Toasts toasts={toasts} />
     </div>
   );

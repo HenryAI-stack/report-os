@@ -1,15 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { CATEGORIES, CONNECTORS, connectorById } from '../lib/catalog.js';
+import { CONNECTORS, connectorById } from '../lib/catalog.js';
 import { Monogram, StatusPill, fmtDate } from './ui.jsx';
-import ProjectModal from './ProjectModal.jsx';
 
 const PHASES = ['Project', 'APIs', 'KPIs', 'Charts', 'Report'];
 
 export const phaseOf = (p) =>
   (p.charts?.length ? 4 : p.kpis?.length ? 3 : p.apis?.length ? 2 : 1);
 
-export default function Overview({ projects, user, api, loading, notFound }) {
-  const [creating, setCreating] = useState(false);
+export default function Overview({ projects, user, onNew, loading, notFound }) {
   const [filter, setFilter] = useState('');
 
   const stats = useMemo(() => ({
@@ -31,7 +29,7 @@ export default function Overview({ projects, user, api, loading, notFound }) {
           <h1>{first ? `Hi ${first}` : 'Projects'}</h1>
           <p className="muted">Create a project, connect the environments it should read from, then define KPIs and charts.</p>
         </div>
-        <button className="btn primary" onClick={() => setCreating(true)}>+ New project</button>
+        <button className="btn primary" onClick={() => onNew()}>+ New project</button>
       </section>
 
       {notFound && <div className="notice warn">That project doesn't exist (anymore). Showing all projects.</div>}
@@ -59,7 +57,7 @@ export default function Overview({ projects, user, api, loading, notFound }) {
             <ol className="flow">
               {PHASES.map((ph, i) => <li key={ph}><span>{i + 1}</span>{ph}</li>)}
             </ol>
-            <button className="btn primary" onClick={() => setCreating(true)}>Create your first project</button>
+            <button className="btn primary" onClick={() => onNew()}>Create your first project</button>
           </div>
         ) : (
           <div className="grid">
@@ -91,40 +89,10 @@ export default function Overview({ projects, user, api, loading, notFound }) {
       </section>
 
       <section className="section">
-        <div className="section-head">
-          <h2>Available API connectors</h2>
-          <span className="muted small">{CONNECTORS.length} connectors · add them inside a project</span>
-        </div>
-        <div className="catalog">
-          {CATEGORIES.map((cat) => (
-            <div key={cat.id} className="catalog-col">
-              <h4>{cat.label}</h4>
-              {CONNECTORS.filter((c) => c.category === cat.id).map((c) => (
-                <div key={c.id} className="catalog-item">
-                  <Monogram text={c.name} category={c.category} />
-                  <div>
-                    <strong>{c.name}</strong>
-                    <span className="muted small">{c.blurb}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ))}
+        <div className="next-card">
+          <p><strong>Need a data source?</strong> Browse the <a href="#/connectors">connector catalog</a> — {CONNECTORS.length} environments, each with a built-in connection test.</p>
         </div>
       </section>
-
-      {creating && (
-        <ProjectModal
-          user={user}
-          existingIds={projects.map((p) => p.id)}
-          onClose={() => setCreating(false)}
-          onSave={async (proj) => {
-            const saved = await api.save(proj, `Created “${proj.name}”`);
-            setCreating(false);
-            location.hash = `#/p/${saved.id}`;
-          }}
-        />
-      )}
     </>
   );
 }

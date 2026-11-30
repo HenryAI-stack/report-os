@@ -50,6 +50,8 @@ VITE_DEV_BYPASS=1 npm run dev     # skips login, uses an in-memory demo store (d
 - [x] Google login (single account), data repo connection
 - [x] Projects overview, create/edit/delete
 - [x] API connection catalog (22 connectors) with encrypted credential storage
+- [x] Connection test per API (runs `test-connection.yml` in report-os-data, shows status, timing and a data preview)
+- [x] Left sidebar navigation (overview, connectors, project list)
 - [ ] KPI definitions per project
 - [ ] Chart / diagram definitions
 - [ ] Scheduled collection via GitHub Actions in `report-os-data`

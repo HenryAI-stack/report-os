@@ -1,6 +1,8 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { AUTH_TYPES, CATEGORIES, CONNECTORS, connectorById, secretNameFor, slug } from '../lib/catalog.js';
 import { Field, Modal, Monogram } from './ui.jsx';
+import { testConfigOf } from '../lib/store.js';
+import { TestOutput, useConnectionTest } from './ConnectionTest.jsx';
 
 export default function ApiModal({ project, existing, secrets, api, onClose }) {
   const [connector, setConnector] = useState(existing ? connectorById(existing.type) || CONNECTORS.find((c) => c.id === 'rest') : null);
@@ -60,6 +62,12 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
   }));
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [secretSavedHere, setSecretSavedHere] = useState(null); // ISO time if stored while testing
+  const test = useConnectionTest();
+  const testRef = useRef(null);
+  useEffect(() => {
+    if (test.state !== 'idle') testRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }, [test.state]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const setSetting = (k) => (e) => setF({ ...f, settings: { ...f.settings, [k]: e.target.value } });
 
@@ -72,18 +80,65 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
     return id;
   }, [existing, f.name, project.apis]);
   const secretName = auth.secret ? (existing?.secretName || secretNameFor(project.id, apiId)) : '';
-  const secretStored = !!secretName && (secrets ? secrets.includes(secretName) : !!existing?.secretSetAt);
+  const secretStored = !!secretName && (!!secretSavedHere || (secrets ? secrets.includes(secretName) : !!existing?.secretSetAt));
+
+  const settingsOut = () => Object.fromEntries(
+    Object.entries({ ...f.settings, ...(f.authType === 'apikey-query' ? { paramName: f.paramName } : {}) })
+      .filter(([, v]) => String(v ?? '').trim() !== ''),
+  );
+  const buildEntry = () => ({
+    id: apiId,
+    type: connector.id,
+    name: f.name.trim(),
+    baseUrl: f.baseUrl.trim(),
+    authType: f.authType,
+    ...(auth.username ? { username: f.username.trim() } : {}),
+    ...(auth.headerName ? { headerName: f.headerName.trim() } : {}),
+    ...(auth.secret ? { secretName } : {}),
+    settings: settingsOut(),
+    notes: f.notes.trim(),
+  });
+
+  const validate = () => {
+    if (connector.id !== 'manual' && !/^https?:\/\//.test(f.baseUrl.trim())) return 'Base URL must start with http:// or https://';
+    if (auth.multiline && f.secret.trim()) {
+      try { JSON.parse(f.secret); } catch { return 'The service-account key must be the full JSON file content.'; }
+    }
+    return '';
+  };
+
+  // Store a newly typed credential (needed before a test can use it).
+  const storeTypedSecret = async () => {
+    if (!auth.secret || !f.secret.trim()) return;
+    await api.setSecret(secretName, f.secret.trim());
+    setSecretSavedHere(new Date().toISOString());
+    setF((x) => ({ ...x, secret: '' }));
+  };
+
+  const testNow = async () => {
+    setErr('');
+    const v = validate();
+    if (v) return setErr(v);
+    if (auth.secret && !f.secret.trim() && !secretStored) return setErr(`Enter the ${auth.secret.toLowerCase()} first — the test needs it.`);
+    try { await storeTypedSecret(); } catch (ex) { return setErr(ex.message); }
+    const entry = buildEntry();
+    test.run({ projectId: project.id, apiId, label: entry.name, config: testConfigOf(entry), secretName: entry.secretName });
+  };
+
+  const close = async () => {
+    // A credential stored only for testing a connection that is never added is removed again.
+    if (!existing && secretSavedHere) { try { await api.removeSecret(secretName); } catch { /* ignore */ } }
+    onClose();
+  };
 
   const submit = async (e) => {
     e.preventDefault();
     setErr('');
-    if (f.baseUrl && !/^https?:\/\//.test(f.baseUrl)) return setErr('Base URL must start with http:// or https://');
-    if (auth.multiline && f.secret.trim()) {
-      try { JSON.parse(f.secret); } catch { return setErr('The service-account key must be the full JSON file content.'); }
-    }
+    const v = validate();
+    if (v) return setErr(v);
     setBusy(true);
     try {
-      let secretSetAt = existing?.secretSetAt;
+      let secretSetAt = secretSavedHere || existing?.secretSetAt;
       if (auth.secret && f.secret.trim()) {
         await api.setSecret(secretName, f.secret.trim());
         secretSetAt = new Date().toISOString();
@@ -92,28 +147,22 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
         await api.removeSecret(existing.secretName);
         secretSetAt = undefined;
       }
-      const settings = Object.fromEntries(
-        Object.entries({ ...f.settings, ...(f.authType === 'apikey-query' ? { paramName: f.paramName } : {}) })
-          .filter(([, v]) => String(v ?? '').trim() !== ''),
-      );
-      const entry = {
-        id: apiId,
-        type: connector.id,
-        name: f.name.trim(),
-        baseUrl: f.baseUrl.trim(),
-        authType: f.authType,
-        ...(auth.username ? { username: f.username.trim() } : {}),
-        ...(auth.headerName ? { headerName: f.headerName.trim() } : {}),
-        ...(auth.secret ? { secretName } : {}),
+      const entry = buildEntry();
+      const cfgKey = JSON.stringify(testConfigOf(entry));
+      let lastTest;
+      if (test.state === 'done' && test.configKey === cfgKey) {
+        lastTest = { ok: test.result.ok, at: test.result.testedAt, summary: test.result.summary };
+      } else if (existing?.lastTest && JSON.stringify(testConfigOf(existing)) === cfgKey && !f.secret.trim()) {
+        lastTest = existing.lastTest;
+      }
+      const full = {
+        ...entry,
         ...(auth.secret && secretSetAt ? { secretSetAt } : {}),
-        settings,
-        notes: f.notes.trim(),
+        ...(lastTest ? { lastTest } : {}),
         addedAt: existing?.addedAt || new Date().toISOString(),
       };
-      const apis = existing
-        ? project.apis.map((a) => (a.id === existing.id ? entry : a))
-        : [...project.apis, entry];
-      await api.save({ ...project, apis }, existing ? `Updated ${entry.name}` : `Connected ${entry.name}`);
+      const apis = existing ? project.apis.map((a) => (a.id === existing.id ? full : a)) : [...project.apis, full];
+      await api.save({ ...project, apis }, existing ? `Updated ${full.name}` : `Connected ${full.name}`);
       onClose();
     } catch (ex) {
       setErr(ex.message);
@@ -121,17 +170,24 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
     }
   };
 
+  const canTest = connector.id !== 'manual';
+
   return (
     <Modal
       title={existing ? `Edit ${existing.name}` : `Connect ${connector.name}`}
       subtitle={connector.blurb}
-      onClose={onClose}
+      onClose={close}
       wide
       footer={
         <>
-          {onBack && <button type="button" className="btn ghost left" onClick={onBack}>← Other connector</button>}
-          <button type="button" className="btn ghost" onClick={onClose}>Cancel</button>
-          <button className="btn primary" form="api-form" disabled={busy || !f.name.trim()}>
+          {onBack && !secretSavedHere && <button type="button" className="btn ghost left" onClick={onBack}>← Other connector</button>}
+          {canTest && (
+            <button type="button" className={`btn ${onBack && !secretSavedHere ? '' : 'left'}`} onClick={testNow} disabled={test.running || busy}>
+              {test.running ? 'Testing…' : test.state === 'idle' ? 'Test connection' : 'Test again'}
+            </button>
+          )}
+          <button type="button" className="btn ghost" onClick={close}>Cancel</button>
+          <button className="btn primary" form="api-form" disabled={busy || !f.name.trim() || test.running}>
             {busy ? 'Saving…' : existing ? 'Save changes' : 'Add connection'}
           </button>
         </>
@@ -139,7 +195,7 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
     >
       <form id="api-form" className="form-grid" onSubmit={submit}>
         <Field label="Display name">
-          <input className="input" value={f.name} onChange={set('name')} required maxLength={60} />
+          <input className="input" value={f.name} onChange={set('name')} required maxLength={60} disabled={!!secretSavedHere && !existing} />
         </Field>
         <Field label="Authentication">
           <select className="input" value={f.authType} onChange={set('authType')} disabled={connector.auth.length < 2}>
@@ -198,6 +254,13 @@ function ApiForm({ project, existing, connector, secrets, api, onBack, onClose }
           <p className="small muted full">API reference: <a href={connector.docs} target="_blank" rel="noreferrer">{new URL(connector.docs).hostname}</a></p>
         )}
         {err && <p className="error-text full">{err}</p>}
+        {canTest && (
+          <div className="full" ref={testRef}>
+            {test.state === 'idle'
+              ? <p className="small muted test-hint">Use <strong>Test connection</strong> to check the credential and see a sample of the data this source returns. The test runs on GitHub Actions and takes about 20–60 seconds.</p>
+              : <TestOutput test={test} />}
+          </div>
+        )}
       </form>
     </Modal>
   );

@@ -3,7 +3,7 @@ import { setToken, verifyToken } from '../lib/github.js';
 import { saveVaultToken } from '../lib/vault.js';
 import { signOut } from '../lib/auth.js';
 import { DATA_REPO } from '../config.js';
-import { Logo } from './Header.jsx';
+import { Logo } from './ui.jsx';
 
 const PAT_URL = 'https://github.com/settings/personal-access-tokens/new';
 

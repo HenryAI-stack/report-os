@@ -70,7 +70,7 @@ export async function listDir(dir) {
 }
 
 export async function readJson(path) {
-  const f = await gh(`${repoPath}/contents/${path}?ref=${DATA_REPO.branch}`);
+  const f = await gh(`${repoPath}/contents/${path}?ref=${DATA_REPO.branch}&_=${Date.now()}`);
   return { data: JSON.parse(b64decode(f.content)), sha: f.sha };
 }
 
@@ -92,6 +92,21 @@ export async function deleteFile(path, sha, message) {
     method: 'DELETE',
     body: { message, sha, branch: DATA_REPO.branch },
   });
+}
+
+// ---- Actions workflows (connection tests run in report-os-data) ----
+
+export async function dispatchWorkflow(file, inputs) {
+  await gh(`${repoPath}/actions/workflows/${file}/dispatches`, {
+    method: 'POST',
+    body: { ref: DATA_REPO.branch, inputs },
+  });
+}
+
+/** Finds the run whose title contains the given marker (set via run-name). */
+export async function findRun(file, marker) {
+  const out = await gh(`${repoPath}/actions/workflows/${file}/runs?event=workflow_dispatch&per_page=10&_=${Date.now()}`);
+  return (out?.workflow_runs || []).find((r) => (r.display_title || r.name || '').includes(marker)) || null;
 }
 
 // ---- Actions secrets (credentials never touch the JSON files) ----

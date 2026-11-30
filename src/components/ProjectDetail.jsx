@@ -1,8 +1,9 @@
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import { AUTH_TYPES, connectorById } from '../lib/catalog.js';
 import { Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
 import ProjectModal from './ProjectModal.jsx';
 import ApiModal from './ApiModal.jsx';
+import { LastTest, TestModal } from './ConnectionTest.jsx';
 import { phaseOf } from './Overview.jsx';
 
 const SCHEDULE = { manual: 'Manual only', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
@@ -19,6 +20,9 @@ export default function ProjectDetail({ project, secrets, api }) {
   const [deleting, setDeleting] = useState(false);
   const [apiModal, setApiModal] = useState(null); // null | 'new' | apiEntry
   const [removing, setRemoving] = useState(null);
+  const [testing, setTesting] = useState(null);
+  const latest = useRef(project);
+  latest.current = project;
   const phase = phaseOf(project);
 
   const secretState = (a) => {
@@ -92,8 +96,12 @@ export default function ProjectDetail({ project, secrets, api }) {
                       <span key={k}><span className="k">{k}</span> {String(v).split('\n')[0]}</span>
                     ))}
                   </div>
-                  <span className={`pill ${st.cls}`}>{st.label}</span>
+                  <div className="api-status">
+                    <span className={`pill ${st.cls}`}>{st.label}</span>
+                    {a.type !== 'manual' && <LastTest lastTest={a.lastTest} />}
+                  </div>
                   <div className="row-actions">
+                    {a.type !== 'manual' && <button className="btn sm" onClick={() => setTesting(a)}>Test</button>}
                     <button className="btn ghost sm" onClick={() => setApiModal(a)}>Edit</button>
                     <button className="btn ghost sm danger-text" onClick={() => setRemoving(a)}>Remove</button>
                   </div>
@@ -134,6 +142,19 @@ export default function ProjectDetail({ project, secrets, api }) {
           secrets={secrets}
           api={api}
           onClose={() => setApiModal(null)}
+        />
+      )}
+      {testing && (
+        <TestModal
+          project={project}
+          entry={testing}
+          onClose={() => setTesting(null)}
+          onResult={(r) => {
+            const p = latest.current;
+            if (!p.apis.some((x) => x.id === testing.id)) return;
+            const lastTest = { ok: r.ok, at: r.testedAt, summary: r.summary };
+            api.save({ ...p, apis: p.apis.map((x) => (x.id === testing.id ? { ...x, lastTest } : x)) }, null).catch(() => {});
+          }}
         />
       )}
       {removing && (

@@ -22,12 +22,14 @@ export function Toasts({ toasts }) {
 
 export function Modal({ title, subtitle, onClose, children, footer, wide }) {
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
+    const onKey = (e) => e.key === 'Escape' && closeRef.current();
     document.addEventListener('keydown', onKey);
-    ref.current?.querySelector('input, textarea, select, button')?.focus();
+    ref.current?.querySelector('input:not([disabled]), textarea, select, button')?.focus();
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, []);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={`modal ${wide ? 'wide' : ''}`} ref={ref} role="dialog" aria-modal="true" aria-label={title}>
@@ -105,3 +107,10 @@ export const fmtDate = (iso) =>
 
 export const fmtTime = (d) =>
   d ? d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' }) : '';
+
+export const Logo = ({ size = 28 }) => (
+  <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" className="logo">
+    <rect width="32" height="32" rx="7" fill="var(--accent)" />
+    <path d="M8 22V14M14 22V9M20 22v-6M26 22V12" stroke="#fff" strokeWidth="3" strokeLinecap="round" />
+  </svg>
+);

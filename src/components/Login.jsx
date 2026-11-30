@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { signIn } from '../lib/auth.js';
 import { isFirebaseConfigured } from '../config.js';
-import { Logo } from './Header.jsx';
+import { Logo } from './ui.jsx';
 
 export default function Login({ error }) {
   const [busy, setBusy] = useState(false);
