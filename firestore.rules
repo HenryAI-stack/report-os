@@ -1,0 +1,16 @@
+rules_version = '2';
+
+// report-os: Firestore only holds the GitHub token (vault/github).
+// Only the owner's verified Google account may read or write it; everything else is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /vault/{docId} {
+      allow read, write: if request.auth != null
+        && request.auth.token.email == 'maximilianb@gmail.com'
+        && request.auth.token.email_verified == true;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

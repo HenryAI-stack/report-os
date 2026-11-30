@@ -11,6 +11,7 @@ Collect and evaluate KPIs from different environments, visualise them and send r
 | Frontend | React + Vite, hosted on GitHub Pages | free |
 | Login | Firebase Auth (Google), restricted to `maximilianb@gmail.com` | free (Spark plan) |
 | Data | Private repo [`report-os-data`](https://github.com/HenryAI-stack/report-os-data) via GitHub REST API | free |
+| GitHub token vault | Firestore (one document, owner-only security rules) | free (Spark plan) |
 | Credentials | GitHub Actions secrets in `report-os-data`, encrypted in the browser (libsodium sealed box) | free |
 | Collection & email (next phase) | GitHub Actions cron in `report-os-data` + Gmail SMTP | free (2,000 min/month private) |
 
@@ -20,9 +21,10 @@ This repo contains **code only**. Every project, API definition and later every 
 ## Access model
 
 1. **Google sign-in** — only addresses in `ALLOWED_EMAILS` (`src/config.js`) get past the login screen.
-2. **GitHub token** — the private data repo can only be read with a fine-grained PAT scoped to
-   `report-os-data` (Contents, Secrets, Actions: read/write). It is entered once per browser and kept in local storage.
-   Without it, even a signed-in user sees nothing.
+2. **GitHub token** — the private data repo is accessed with one fine-grained PAT scoped to
+   `report-os-data` (Contents, Secrets, Actions: read/write). It is entered **once** and stored in Firestore
+   (`vault/github`). `firestore.rules` lets only `maximilianb@gmail.com` (verified) read or write it, so every
+   device picks it up automatically after Google sign-in. The browser keeps it in memory only.
 
 ## Setup
 
@@ -31,7 +33,9 @@ This repo contains **code only**. Every project, API definition and later every 
 3. *Project settings → Your apps → Web app* → copy the config values into repo variables
    (*Settings → Secrets and variables → Actions → Variables*):
    `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_APP_ID`.
-4. Re-run the *Deploy to GitHub Pages* workflow.
+4. *Build → Firestore Database* → **Create database** (production mode, any EU location).
+5. *Firestore → Rules* → paste the contents of [`firestore.rules`](firestore.rules) → **Publish**.
+6. Re-run the *Deploy to GitHub Pages* workflow (or push to `main`).
 
 ## Local development
 

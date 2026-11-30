@@ -1,11 +1,20 @@
 import { DATA_REPO } from '../config.js';
 
 const API = 'https://api.github.com';
-const TOKEN_KEY = 'report-os:gh-token';
+// The token is fetched from the Firestore vault after login and kept in memory only.
+const LEGACY_KEY = 'report-os:gh-token';
+let token = '';
 
-export const getToken = () => localStorage.getItem(TOKEN_KEY) || '';
-export const setToken = (t) => localStorage.setItem(TOKEN_KEY, t.trim());
-export const clearToken = () => localStorage.removeItem(TOKEN_KEY);
+export const getToken = () => token;
+export const setToken = (t) => { token = t.trim(); };
+export const clearToken = () => { token = ''; };
+
+/** Token saved by the first app version (per-device localStorage), if any. Removes it. */
+export function takeLegacyToken() {
+  const t = localStorage.getItem(LEGACY_KEY) || '';
+  localStorage.removeItem(LEGACY_KEY);
+  return t;
+}
 
 const repoPath = `/repos/${DATA_REPO.owner}/${DATA_REPO.repo}`;
 

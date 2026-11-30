@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { watchAuth, signOut } from './lib/auth.js';
-import { getToken, clearToken } from './lib/github.js';
+import { setToken, clearToken, takeLegacyToken, verifyToken } from './lib/github.js';
+import { loadVaultToken, saveVaultToken } from './lib/vault.js';
 import { DEV_BYPASS } from './config.js';
 import * as store from './lib/store.js';
 import Login from './components/Login.jsx';
@@ -17,19 +18,53 @@ const parseRoute = () => {
 
 export default function App() {
   const [auth, setAuth] = useState({ loading: true });
-  const [hasToken, setHasToken] = useState(!!getToken() || DEV_BYPASS);
+  // token: 'loading' | 'missing' | 'ok' | 'replace'
+  const [token, setTokenState] = useState({ state: DEV_BYPASS ? 'ok' : 'loading' });
 
   useEffect(() => watchAuth(({ user, error }) => setAuth({ user, error, loading: false })), []);
 
-  if (auth.loading) return <div className="splash"><span className="spinner" /></div>;
-  if (!auth.user) return <Login error={auth.error} />;
-  if (!hasToken) return <TokenSetup user={auth.user} onDone={() => setHasToken(true)} />;
-  return (
-    <Workspace
-      user={auth.user}
-      onResetToken={() => { clearToken(); setHasToken(false); }}
-    />
-  );
+  // After login, fetch the GitHub token from the Firestore vault (works on every device).
+  useEffect(() => {
+    if (!auth.user || DEV_BYPASS) return;
+    let cancelled = false;
+    (async () => {
+      setTokenState({ state: 'loading' });
+      try {
+        let t = await loadVaultToken();
+        const legacy = takeLegacyToken();
+        if (!t && legacy) {
+          await verifyToken(legacy);
+          await saveVaultToken(legacy, auth.user.email);
+          t = legacy;
+        }
+        if (cancelled) return;
+        if (t) { setToken(t); setTokenState({ state: 'ok' }); }
+        else setTokenState({ state: 'missing' });
+      } catch (e) {
+        if (!cancelled) setTokenState({ state: 'missing', error: e.message });
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [auth.user]);
+
+  if (!auth.user) {
+    if (auth.loading) return <div className="splash"><span className="spinner" /></div>;
+    clearToken();
+    return <Login error={auth.error} />;
+  }
+  if (token.state === 'loading') return <div className="splash"><span className="spinner" /></div>;
+  if (token.state !== 'ok') {
+    return (
+      <TokenSetup
+        user={auth.user}
+        replacing={token.state === 'replace'}
+        vaultError={token.error}
+        onCancel={token.state === 'replace' ? () => setTokenState({ state: 'ok' }) : null}
+        onDone={() => setTokenState({ state: 'ok' })}
+      />
+    );
+  }
+  return <Workspace user={auth.user} onResetToken={() => setTokenState({ state: 'replace' })} />;
 }
 
 function Workspace({ user, onResetToken }) {
