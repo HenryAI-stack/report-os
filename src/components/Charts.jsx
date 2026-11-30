@@ -68,7 +68,7 @@ export function LineChart({ chart }) {
   const y = (v) => m.t + ih - ((Math.max(yMin, Math.min(yMax, v)) - yMin) / (yMax - yMin || 1)) * ih;
   const ticks = niceTicks(yMin, yMax, 4);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
-  const series = chart.series.map((s, i) => ({ ...s, color: seriesColor(s.name, i) }));
+  const series = chart.series.map((s, i) => ({ ...s, color: s.color ? `var(--${s.color})` : seriesColor(s.name, i) }));
   // draw emphasised series last so it sits on top
   const ordered = [...series.filter((s) => !s.emphasis), ...series.filter((s) => s.emphasis)];
 
@@ -106,7 +106,7 @@ export function LineChart({ chart }) {
           ))}
           {(chart.reference || []).map((r) => (
             <g key={r.label}>
-              <line x1={m.l} x2={m.l + iw} y1={y(r.value)} y2={y(r.value)} className="viz-ref" />
+              <line x1={m.l} x2={m.l + iw} y1={y(r.value)} y2={y(r.value)} className={r.kind === 'limit' ? 'viz-ref limit' : 'viz-ref'} />
               <text x={m.l + iw + 6} y={y(r.value)} className="viz-ref-label" dominantBaseline="middle">{r.label}</text>
             </g>
           ))}
@@ -328,10 +328,87 @@ export function StackedBarChart({ chart }) {
   );
 }
 
+// ---------- stacked columns (monthly absence trend) ----------
+export function ColumnChart({ chart }) {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState(null);
+  const H = 210;
+  const m = { t: 18, r: 12, b: 28, l: 40 };
+  const n = chart.items.length;
+  const iw = width - m.l - m.r;
+  const ih = H - m.t - m.b;
+  const slot = iw / Math.max(1, n);
+  const bw = Math.min(24, slot * 0.55);
+  const maxTotal = Math.max(1, ...chart.items.map((i) => i.total));
+  const ticks = niceTicks(0, maxTotal, 4);
+  const yMax = Math.max(maxTotal, ticks[ticks.length - 1]);
+  const y = (v) => m.t + ih - (v / yMax) * ih;
+  const keys = chart.keys.map((k) => ({ ...k, color: ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
+  const GAP = 2;
+  // top segment: square at the baseline side, 4px rounded data-end on top
+  const topPath = (x0, w, yTop, yBot) => {
+    const r = Math.min(4, w / 2, (yBot - yTop) / 2);
+    return `M${x0},${yBot}V${yTop + r}Q${x0},${yTop} ${x0 + r},${yTop}H${x0 + w - r}Q${x0 + w},${yTop} ${x0 + w},${yTop + r}V${yBot}Z`;
+  };
+
+  return (
+    <div className="viz">
+      <Legend items={keys.map((k) => ({ name: k.label, color: k.color }))} kind="rect" />
+      <div className="viz-plot" ref={ref}>
+        <svg width={width} height={H} role="img" aria-label={`Stacked columns per month: ${keys.map((k) => k.label).join(', ')}`}>
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={m.l} x2={m.l + iw} y1={y(t)} y2={y(t)} className={t === 0 ? 'viz-baseline' : 'viz-grid'} />
+              <text x={m.l - 8} y={y(t)} className="viz-tick" textAnchor="end" dominantBaseline="middle">{t}</text>
+            </g>
+          ))}
+          {chart.items.map((it, i) => {
+            const cx = m.l + slot * i + slot / 2;
+            const x0 = cx - bw / 2;
+            const segs = keys.filter((k) => it.values[k.key] > 0);
+            let acc = 0;
+            const active = hover === i;
+            return (
+              <g key={it.label} className={`viz-col ${active ? 'is-active' : ''}`} tabIndex={0}
+                aria-label={`${it.label}: ${keys.map((k) => `${it.values[k.key]} ${k.label.toLowerCase()}`).join(', ')} days`}
+                onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
+                <rect x={m.l + slot * i} y={m.t} width={slot} height={ih} className="viz-row-hit" />
+                {segs.map((k, si) => {
+                  const v = it.values[k.key];
+                  const yBot = y(acc) - (si > 0 ? GAP / 2 : 0);
+                  acc += v;
+                  const yTop = y(acc) + (si < segs.length - 1 ? GAP / 2 : 0);
+                  return si === segs.length - 1
+                    ? <path key={k.key} d={topPath(x0, bw, Math.min(yTop, yBot - 1), yBot)} fill={k.color} />
+                    : <rect key={k.key} x={x0} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={k.color} />;
+                })}
+                {it.total > 0 && <text x={cx} y={y(it.total) - 6} className="viz-row-value" textAnchor="middle">{it.total}</text>}
+                <text x={cx} y={H - 9} className="viz-tick" textAnchor="middle">{it.label}</text>
+              </g>
+            );
+          })}
+        </svg>
+        {hover != null && (
+          <Tooltip x={m.l + slot * hover + slot / 2} y={m.t} width={width}>
+            <div className="viz-tip-title">{chart.items[hover].label}</div>
+            {keys.map((k) => (
+              <div key={k.key} className="viz-tip-row">
+                <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={k.color} /></svg>
+                <strong>{chart.items[hover].values[k.key]} days</strong><span>{k.label}</span>
+              </div>
+            ))}
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function KpiChart({ chart }) {
   if (!chart) return null;
   if (chart.kind === 'line') return <LineChart chart={chart} />;
   if (chart.kind === 'range') return chart.items.length ? <RangeChart chart={chart} /> : <p className="muted small">No shifts in this period.</p>;
+  if (chart.kind === 'columns') return <ColumnChart chart={chart} />;
   if (chart.kind === 'stacked') return chart.items.length ? <StackedBarChart chart={chart} /> : <p className="muted small">Nobody in scope.</p>;
   return null;
 }

@@ -6,6 +6,7 @@ const NAMES = {
   Warsaw: ['Demo Łukasz', 'Demo Anna', 'Demo Marek'],
   'Mexico City': ['Demo Sofía', 'Demo Diego', 'Demo Ana'],
 };
+const MONTHS6 = ['Jul 26', 'Aug 26', 'Sep 26', 'Oct 26', 'Nov 26', 'Dec 26'];
 const WEEKS = ['Wk 42 · 12 Oct', 'Wk 43 · 19 Oct', 'Wk 44 · 26 Oct', 'Wk 45 · 2 Nov', 'Wk 46 · 9 Nov', 'Wk 47 · 16 Nov', 'Wk 48 · 23 Nov', 'Wk 49 · 30 Nov'];
 
 function coverage(o) {
@@ -16,7 +17,20 @@ function coverage(o) {
   const target = Number(o.target ?? 100), warn = Number(o.warn ?? 95);
   return {
     status: lowest >= target ? 'good' : lowest >= warn ? 'warn' : 'bad',
-    headline: { value: Math.round((all.reduce((a, b) => a + b, 0) / all.length) * 10) / 10, unit: '%', label: 'average over 8 weeks' },
+    headline: { value: 97.2, unit: '%', label: 'over 8 weeks, all centers', delta: { value: -1.5, previous: 98.7, unit: 'pts', better: 'up', label: 'vs previous 8 weeks' } },
+    trend: {
+      title: 'Monthly coverage — last 6 months',
+      chart: {
+        kind: 'line', unit: '%', categories: MONTHS6,
+        series: [
+          ...centers.map((c) => ({ name: c, values: { Bangalore: [null, null, 100, 95.2, 98.3, 100], Warsaw: [null, null, 100, 97.6, 99.2, 96.7], 'Mexico City': [null, null, 100, 100, 100, 100] }[c] })),
+          ...(centers.length > 1 ? [{ name: 'All centers', values: [null, null, 100, 97.6, 99.2, 98.9], emphasis: true }] : []),
+        ],
+        reference: [{ value: target, label: `Target ${target}%`, kind: 'target' }], yMin: 90, yMax: 100,
+      },
+      table: { columns: ['Month', 'All'], rows: MONTHS6.map((mo, i) => [mo, [null, null, 100, 97.6, 99.2, 98.9][i] ?? 'no schedule']) },
+      note: 'Months without a saved schedule are empty. (Demo data.)',
+    },
     facts: [{ label: 'This week', value: '100%' }, { label: 'Lowest center-week', value: '83.3% (Warsaw, Wk 47 · 16 Nov)' }, { label: 'Gap days (nobody on duty)', value: 0 }, { label: 'Days below staffing', value: 3 }],
     chart: {
       kind: 'line', unit: '%', categories: WEEKS,
@@ -48,7 +62,17 @@ function workload(o) {
   const over = items.filter((i) => i.max > cap);
   return {
     status: over.length ? 'bad' : 'good',
-    headline: { value: Math.max(...items.map((i) => i.max)), unit: 'h', label: 'highest week (Demo Łukasz, Wk 46 · 9 Nov)' },
+    headline: { value: Math.max(...items.map((i) => i.max)), unit: 'h', label: 'highest week (Demo Łukasz, Wk 46 · 9 Nov)', delta: { value: 8, previous: 40, unit: 'h', better: 'down', label: 'vs previous month' } },
+    trend: {
+      title: 'Team weekly hours per month — last 6 months',
+      chart: {
+        kind: 'line', unit: 'h', categories: MONTHS6,
+        series: [{ name: 'Highest week', values: [null, null, 40, 40, 56, 40], color: 'viz-ink' }, { name: 'Average week', values: [null, null, 36.2, 35.8, 37.1, 34.6], color: 'viz-4' }],
+        reference: [{ value: cap, label: `${cap} h cap`, kind: 'limit' }], yMin: 0, yMax: 56,
+      },
+      table: { columns: ['Month', 'Highest week h', 'Average week h'], rows: MONTHS6.map((mo, i) => [mo, [null, null, 40, 40, 56, 40][i] ?? '—', [null, null, 36.2, 35.8, 37.1, 34.6][i] ?? '—']) },
+      note: 'Each week counts in the month of its Monday. (Demo data.)',
+    },
     facts: [{ label: `People above ${cap} h in a week`, value: over.length }, { label: 'Weeks evaluated', value: 6 }, { label: 'Lowest weekly hours (excl. leave weeks)', value: '24 h' }],
     chart: { kind: 'range', unit: 'h', items, reference: [{ value: cap, label: `${cap} h cap`, kind: 'limit' }] },
     table: { columns: ['Name', 'Center', 'Weeks', 'Min h', 'Avg h', 'Max h', 'Total h', `Weeks > ${cap} h`, 'Weeks with leave'], rows: items.map((i) => [i.label, i.group, i.weeks, i.min, i.avg, i.max, i.total, i.overCap, i.leaveWeeks]) },
@@ -66,7 +90,16 @@ function absence(o) {
   const total = items.reduce((n, i) => n + i.total, 0);
   return {
     status: 'info',
-    headline: { value: total, unit: 'days', label: `absence days · ${Math.round((total / (items.length * 230)) * 1000) / 10}% of working days` },
+    headline: { value: total, unit: 'days', label: `absence days · ${Math.round((total / (items.length * 230)) * 1000) / 10}% of working days`, delta: { value: null, previous: null, unit: 'days', better: null, label: 'vs same period last year', note: 'no leave recorded in PeopleOS for the comparison period' } },
+    trend: {
+      title: 'Absence days per month — last 6 months',
+      chart: {
+        kind: 'columns', unit: 'days', keys: [{ key: 'vacation', label: 'Vacation' }, { key: 'sick', label: 'Sick' }, { key: 'other', label: 'Other' }],
+        items: [[4, 1, 0], [12, 0, 1], [6, 3, 0], [9, 2, 1], [8, 4, 1], [5, 1, 0]].map(([vacation, sick, other], i) => ({ label: MONTHS6[i], values: { vacation, sick, other }, total: vacation + sick + other })),
+      },
+      table: { columns: ['Month', 'Total'], rows: MONTHS6.map((mo, i) => [mo, [5, 13, 9, 12, 13, 6][i]]) },
+      note: 'The current month counts up to today. (Demo data.)',
+    },
     facts: [{ label: 'Vacation', value: `${sum('vacation')} days` }, { label: 'Sick', value: `${sum('sick')} days` }, { label: 'Other', value: `${sum('other')} days` }, { label: 'Absent today', value: 'Demo Diego (Sick)' }],
     chart: { kind: 'stacked', unit: 'days', keys: [{ key: 'vacation', label: 'Vacation' }, { key: 'sick', label: 'Sick' }, { key: 'other', label: 'Other' }], items },
     table: { columns: ['Name', 'Center', 'Vacation', 'Sick', 'Other', 'Total', 'Working days', 'Absence rate'], rows: items.map((i) => [i.label, i.group, i.values.vacation, i.values.sick, i.values.other, i.total, 230, `${Math.round((i.total / 230) * 1000) / 10}%`]) },

@@ -165,6 +165,7 @@ function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
                   <span className="kpi-value">{h.value ?? '—'}</span>
                   <span className="kpi-unit">{h.unit === '%' ? '%' : h.unit}</span>
                   <div className="muted small">{h.label}</div>
+                  <DeltaBadge d={h.delta} />
                 </div>
               )}
               <dl className="kpi-facts">
@@ -175,6 +176,14 @@ function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
             </div>
             {kpi.chart !== 'table' && <div className="kpi-chart"><KpiChart chart={result.chart} /></div>}
           </div>
+
+          {result.trend && (
+            <div className="kpi-trend">
+              <h4>{result.trend.title}</h4>
+              <KpiChart chart={result.trend.chart} />
+              {result.trend.note && <p className="muted small">{result.trend.note}</p>}
+            </div>
+          )}
 
           {result.extra && (
             <div className="kpi-extra">
@@ -190,9 +199,31 @@ function KpiCard({ kpi, result, stale, loading, dim, onEdit, onRemove }) {
             {(result.notes || []).length > 0 && <span className="muted small">{result.notes.join(' ')}</span>}
           </div>
           {showTable && result.table && <DataTable columns={result.table.columns} rows={result.table.rows} />}
+          {showTable && result.trend?.table && (
+            <>
+              <h4 className="kpi-table-title">{result.trend.title}</h4>
+              <DataTable columns={result.trend.table.columns} rows={result.trend.table.rows} />
+            </>
+          )}
         </>
       )}
     </article>
+  );
+}
+
+function DeltaBadge({ d }) {
+  if (!d) return null;
+  if (d.value == null) return <div className="kpi-delta neutral">No comparison {d.label.replace(/^vs /, 'with ')}{d.note ? ` — ${d.note}` : ''}</div>;
+  const dir = d.value > 0 ? 'up' : d.value < 0 ? 'down' : 'flat';
+  const tone = dir === 'flat' || !d.better ? 'neutral' : dir === d.better ? 'good' : 'bad';
+  const arrow = { up: '▲', down: '▼', flat: '=' }[dir];
+  const word = { good: 'better', bad: 'worse', neutral: dir === 'flat' ? 'unchanged' : 'change' }[tone];
+  const unit = d.unit === 'pts' ? ' pts' : d.unit === 'h' ? ' h' : ` ${d.unit}`;
+  return (
+    <div className={`kpi-delta ${tone}`} title={`Previous: ${d.previous}${d.unit === 'pts' ? '%' : unit}`}>
+      <span aria-hidden="true">{arrow}</span> {dir === 'flat' ? '±0' : `${d.value > 0 ? '+' : ''}${d.value}`}{unit} {d.label}
+      <span className="sr-only"> ({word})</span>
+    </div>
   );
 }
 

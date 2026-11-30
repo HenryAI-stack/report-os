@@ -14,6 +14,12 @@ export const PERIODS = [
 
 export const PEOPLEOS_CENTERS = ['Bangalore', 'Warsaw', 'Mexico City'];
 
+const trendField = {
+  key: 'trendMonths', label: 'Trend', type: 'select', default: 6,
+  options: [{ value: 0, label: 'Off' }, { value: 3, label: 'Last 3 months' }, { value: 6, label: 'Last 6 months' }, { value: 12, label: 'Last 12 months' }],
+  help: 'Monthly trend chart under the KPI; the headline also shows the change against the previous period.',
+};
+
 const centersField = { key: 'centers', label: 'Centers', type: 'chips', options: PEOPLEOS_CENTERS.map((c) => ({ value: c, label: c })), help: 'None selected = all centers.' };
 
 export const KPI_TEMPLATES = {
@@ -35,6 +41,7 @@ export const KPI_TEMPLATES = {
         centersField,
         { key: 'target', label: 'Green at or above (%)', type: 'number', default: 100, min: 0, max: 100 },
         { key: 'warn', label: 'Amber at or above (%)', type: 'number', default: 95, min: 0, max: 100, help: 'Below this is red. Status uses the lowest week of any center.' },
+        trendField,
       ],
     },
     {
@@ -48,6 +55,7 @@ export const KPI_TEMPLATES = {
         { key: 'maxHours', label: 'Red above (hours per week)', type: 'number', default: 40, min: 0, max: 80 },
         { key: 'minHours', label: 'Amber below (hours per week, optional)', type: 'number', default: '', min: 0, max: 80 },
         { key: 'includeLeaveWeeks', label: 'Include weeks with vacation or sick days in min/average', type: 'toggle', default: false },
+        trendField,
       ],
     },
     {
@@ -64,6 +72,7 @@ export const KPI_TEMPLATES = {
         },
         { key: 'upcomingDays', label: 'Show upcoming absences for the next … days', type: 'number', default: 30, min: 0, max: 365 },
         { key: 'maxRate', label: 'Red above absence rate (%, optional)', type: 'number', default: '', min: 0, max: 100 },
+        trendField,
       ],
     },
   ],

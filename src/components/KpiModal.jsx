@@ -109,8 +109,8 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
           {template.options.map((o) => (
             <Field key={o.key} label={o.label} hint={o.help} full={o.type === 'chips' || o.type === 'toggle' || (o.type === 'select' && o.options.some((x) => x.label.length > 40))}>
               {o.type === 'select' && (
-                <select className="input" value={options[o.key] ?? o.default} onChange={(e) => setOpt(o.key, e.target.value)}>
-                  {o.options.map((x) => <option key={x.value} value={x.value}>{x.label}</option>)}
+                <select className="input" value={String(options[o.key] ?? o.default)} onChange={(e) => setOpt(o.key, o.options.find((x) => String(x.value) === e.target.value)?.value ?? e.target.value)}>
+                  {o.options.map((x) => <option key={x.value} value={String(x.value)}>{x.label}</option>)}
                 </select>
               )}
               {o.type === 'number' && (

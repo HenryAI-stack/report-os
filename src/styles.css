@@ -487,3 +487,14 @@ select.input { cursor: pointer; }
   .kpi-summary { flex-direction: row; flex-wrap: wrap; gap: 18px; }
   .kpi-facts { flex-direction: row; flex-wrap: wrap; gap: 10px 18px; }
 }
+
+/* ---------- trends ---------- */
+.kpi-delta { margin-top: 8px; font-size: 12.5px; line-height: 1.4; }
+.kpi-delta.good { color: var(--good); }
+.kpi-delta.bad { color: var(--bad); }
+.kpi-delta.neutral { color: var(--text-2); }
+.kpi-trend { border-top: 1px solid var(--border); padding-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+.kpi-table-title { margin-top: 10px; }
+.viz-col { outline: none; }
+.viz-col.is-active .viz-row-hit, .viz-col:focus .viz-row-hit { fill: var(--surface-2); }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
