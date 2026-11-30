@@ -394,3 +394,17 @@ select.input { cursor: pointer; }
 .test-steps details { margin-top: 4px; }
 .test-steps summary { cursor: pointer; color: var(--text-2); }
 .preview { margin: 6px 0 0; max-height: 260px; overflow: auto; padding: 10px 12px; border-radius: 8px; background: var(--bg); border: 1px solid var(--border); font: 12px/1.5 'IBM Plex Mono', monospace; color: var(--text-2); white-space: pre-wrap; word-break: break-word; }
+
+/* ---------- option chips & result tables ---------- */
+.option-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.option-chip { font: 13px 'IBM Plex Sans', sans-serif; padding: 6px 12px; border-radius: 999px; cursor: pointer; background: var(--bg-2); color: var(--text-2); border: 1px solid var(--border); }
+.option-chip:hover { border-color: var(--border-strong); color: var(--text); }
+.option-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
+.result-table-wrap { margin-top: 8px; overflow-x: auto; }
+.table-title { margin-bottom: 4px; }
+.result-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.result-table th, .result-table td { padding: 4px 7px; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; }
+.result-table th { font: 500 11px 'IBM Plex Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.02em; }
+.result-table th.num { text-align: right; }
+.result-table td.num { text-align: right; font-family: 'IBM Plex Mono', monospace; font-variant-numeric: tabular-nums; }
+.result-table tr:last-child td { border-bottom: 0; }

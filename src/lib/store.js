@@ -30,7 +30,7 @@ export async function saveProject(project, sha) {
 
 export async function deleteProject(project, sha) {
   for (const api of project.apis || []) {
-    if (api.secretName) await removeSecret(api.secretName);
+    for (const name of [api.secretName, api.secretName2].filter(Boolean)) await removeSecret(name);
   }
   if (useMemory()) {
     memory.files.delete(project.id);
@@ -70,6 +70,7 @@ export async function runConnectionTest({ projectId, apiId, label, config, secre
 
   if (useMemory()) {
     await sleep(700); onStatus('queued'); await sleep(900); onStatus('in_progress'); await sleep(1200);
+    if (config.type === 'peopleos') return demoPeopleOS(requestId);
     const ok = !!config.baseUrl && !config.baseUrl.includes('fail');
     return {
       requestId, ok, testedAt: new Date().toISOString(), durationMs: 412, runUrl: '#',
@@ -129,4 +130,26 @@ export async function secretNames() {
   } catch {
     return null; // token lacks Secrets:read — status unknown
   }
+}
+
+function demoPeopleOS(requestId) {
+  const step = (label, summary, extra = {}) => ({ label, method: 'GET', url: 'https://api.github.com/repos/HenryAI-stack/people-os-data/contents/schedules.json', status: 200, ms: 240, ok: true, summary, preview: '', ...extra });
+  return {
+    requestId, ok: true, testedAt: new Date().toISOString(), durationMs: 1830, runUrl: '#',
+    summary: '161 shifts (1288 h) by 9 people · coverage 98.9% · 25 weekend + 6 holiday shifts (demo)',
+    steps: [
+      step('Access HenryAI-stack/people-os-data', 'HenryAI-stack/people-os-data reachable (private) (demo)'),
+      step('Decrypt work schedules', '2 monthly schedules decrypted (2026-10 … 2026-11) (demo)'),
+      step('Work schedule 2026-11', '161 shifts (1288 h) by 9 people · coverage 98.9% (demo)', {
+        primary: true,
+        tables: [
+          { title: 'Per center — 2026-11', columns: ['Center', 'People', 'Shifts', 'Hours', 'Weekend', 'Holiday', 'Coverage', 'Gap days', 'Weekdays < 2'],
+            rows: [['Bangalore', 3, 54, 432, 8, 2, '96.7%', 1, 1], ['Warsaw', 3, 53, 424, 8, 2, '100%', 0, 2], ['Mexico City', 3, 54, 432, 9, 2, '100%', 0, 0]] },
+          { title: 'Per person — 2026-11', columns: ['Name', 'Center', 'Shifts', 'Hours', 'Weekend', 'Holiday', 'Max h/week', 'Vacation', 'Sick'],
+            rows: [['Demo Person A', 'Bangalore', 19, 152, 3, 0, 40, 0, 0], ['Demo Person B', 'Warsaw', 15, 120, 3, 0, 40, 5, 0], ['Demo Person C', 'Mexico City', 17, 136, 2, 1, 40, 0, 1]] },
+        ],
+      }),
+      step('Team roster', '10 active of 10 people · 0 on leave today (demo)'),
+    ],
+  };
 }

@@ -8,9 +8,17 @@ export const AUTH_TYPES = {
   'apikey-header': { label: 'API key in header', secret: 'API key', headerName: true },
   'apikey-query': { label: 'API key in query string', secret: 'API key', paramName: true },
   'service-account': { label: 'Google service account (JSON key)', secret: 'Service-account JSON', multiline: true },
+  peopleos: {
+    label: 'GitHub token + PeopleOS encryption secret',
+    secret: 'GitHub token for people-os-data',
+    secretHint: 'Fine-grained token, resource owner HenryAI-stack, only repository people-os-data, permission Contents: Read-only.',
+    secret2: 'PeopleOS encryption secret',
+    secret2Hint: 'The value of VITE_ENCRYPTION_SECRET from PeopleOS (its .env / repository secrets). Needed to decrypt the data.',
+  },
 };
 
 export const CATEGORIES = [
+  { id: 'internal', label: 'Own apps' },
   { id: 'delivery', label: 'Delivery & engineering' },
   { id: 'ops', label: 'Operations & monitoring' },
   { id: 'business', label: 'Business & service' },
@@ -18,6 +26,30 @@ export const CATEGORIES = [
 ];
 
 export const CONNECTORS = [
+  // Own apps
+  {
+    id: 'peopleos', name: 'PeopleOS', category: 'internal',
+    blurb: 'Work schedule (shifts, coverage, weekend & holiday load, leave), team roster, 1:1s, follow-ups.',
+    baseUrl: 'https://api.github.com', fixedBaseUrl: true, auth: ['peopleos'],
+    settings: [
+      { key: 'dataRepo', label: 'PeopleOS data repository', placeholder: 'HenryAI-stack/people-os-data', default: 'HenryAI-stack/people-os-data' },
+      { key: 'branch', label: 'Branch', placeholder: 'main', default: 'main' },
+      {
+        key: 'datasets', label: 'Data to read', full: true, default: 'schedules, direct-reports',
+        options: [
+          { value: 'schedules', label: 'Work schedule' },
+          { value: 'direct-reports', label: 'Team roster' },
+          { value: 'interviews', label: 'Interviews / 1:1s' },
+          { value: 'follow-ups', label: 'Follow-ups' },
+          { value: 'accomplishments', label: 'Accomplishments' },
+        ],
+        help: 'The work schedule needs the team roster too (names, centers, leave).',
+      },
+      { key: 'month', label: 'Month shown in the test', placeholder: 'YYYY-MM — empty = current month' },
+    ],
+    docs: 'https://github.com/HenryAI-stack/people-os',
+  },
+
   // Delivery & engineering
   {
     id: 'jira', name: 'Jira Cloud', category: 'delivery',
@@ -200,6 +232,12 @@ export const CONNECTORS = [
 ];
 
 export const connectorById = (id) => CONNECTORS.find((c) => c.id === id);
+
+/** Default settings for a new connection of this connector. */
+export const defaultSettings = (c) => Object.fromEntries((c.settings || []).filter((x) => x.default !== undefined).map((x) => [x.key, x.default]));
+
+/** Names of all secrets an API entry uses (main credential and, for some connectors, a second one). */
+export const secretNamesOf = (a) => [a.secretName, a.secretName2].filter(Boolean);
 
 export const slug = (s) =>
   String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')

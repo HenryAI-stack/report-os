@@ -144,7 +144,7 @@ function Workspace({ user, onResetToken }) {
       const current = projectsRef.current.find((p) => p.data.id === project.id);
       await run(`Deleted “${project.name}”`, () => store.deleteProject(project, current.sha));
       setProjects((list) => list.filter((p) => p.data.id !== project.id));
-      setSecrets((s) => s && s.filter((n) => !(project.apis || []).some((a) => a.secretName === n)));
+      setSecrets((s) => s && s.filter((n) => !(project.apis || []).some((a) => a.secretName === n || a.secretName2 === n)));
       location.hash = '#/';
     },
     async setSecret(name, value) {

@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { AUTH_TYPES, connectorById } from '../lib/catalog.js';
+import { AUTH_TYPES, connectorById, secretNamesOf } from '../lib/catalog.js';
 import { Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
 import ProjectModal from './ProjectModal.jsx';
 import ApiModal from './ApiModal.jsx';
@@ -27,7 +27,7 @@ export default function ProjectDetail({ project, secrets, api }) {
 
   const secretState = (a) => {
     if (!AUTH_TYPES[a.authType]?.secret) return { cls: 'neutral', label: 'No credential' };
-    const stored = secrets ? secrets.includes(a.secretName) : !!a.secretSetAt;
+    const stored = secrets ? secretNamesOf(a).every((n) => secrets.includes(n)) : !!a.secretSetAt;
     return stored ? { cls: 'good', label: 'Credential stored' } : { cls: 'warn', label: 'Credential missing' };
   };
 
@@ -130,7 +130,7 @@ export default function ProjectDetail({ project, secrets, api }) {
       {deleting && (
         <Confirm
           title={`Delete “${project.name}”?`}
-          text={`This removes projects/${project.id}.json from report-os-data and deletes the ${project.apis.filter((a) => a.secretName).length} stored credential(s). Git history keeps old versions of the file.`}
+          text={`This removes projects/${project.id}.json from report-os-data and deletes the ${project.apis.reduce((n, a) => n + secretNamesOf(a).length, 0)} stored credential(s). Git history keeps old versions of the file.`}
           onConfirm={() => api.remove(project)}
           onClose={() => setDeleting(false)}
         />
@@ -160,10 +160,10 @@ export default function ProjectDetail({ project, secrets, api }) {
       {removing && (
         <Confirm
           title={`Remove ${removing.name}?`}
-          text={removing.secretName ? `The connection and its stored credential ${removing.secretName} will be deleted.` : 'The connection will be removed from this project.'}
+          text={removing.secretName ? `The connection and its stored credential${secretNamesOf(removing).length > 1 ? 's' : ''} ${secretNamesOf(removing).join(', ')} will be deleted.` : 'The connection will be removed from this project.'}
           confirmLabel="Remove"
           onConfirm={async () => {
-            if (removing.secretName) await api.removeSecret(removing.secretName);
+            for (const n of secretNamesOf(removing)) await api.removeSecret(n);
             await api.save({ ...project, apis: project.apis.filter((x) => x.id !== removing.id) }, `Removed ${removing.name}`);
           }}
           onClose={() => setRemoving(null)}

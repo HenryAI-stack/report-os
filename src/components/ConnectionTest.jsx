@@ -75,8 +75,17 @@ export function TestOutput({ test }) {
               </div>
               <div className="mono small muted url">{st.method} {st.url}</div>
               <div className="small">{st.summary}</div>
+              {st.tables?.map((t) => (
+                <div key={t.title} className="result-table-wrap">
+                  <div className="small muted table-title">{t.title}</div>
+                  <table className="result-table">
+                    <thead><tr>{t.columns.map((c, ci) => <th key={c} className={typeof t.rows[0]?.[ci] === 'number' ? 'num' : ''}>{c}</th>)}</tr></thead>
+                    <tbody>{t.rows.map((r, ri) => <tr key={ri}>{r.map((c, ci) => <td key={ci} className={typeof c === 'number' ? 'num' : ''}>{c}</td>)}</tr>)}</tbody>
+                  </table>
+                </div>
+              ))}
               {st.preview && (
-                <details open={i === r.steps.length - 1 && st.ok}>
+                <details open={i === r.steps.length - 1 && st.ok && !r.steps.some((x) => x.tables)}>
                   <summary className="small">Data preview</summary>
                   <pre className="preview">{st.preview}</pre>
                 </details>
