@@ -6,7 +6,7 @@ const EXTRA_COLORS = ['var(--viz-4)', 'var(--viz-5)'];
 const ABSENCE_COLOR = { vacation: 'var(--viz-abs-1)', sick: 'var(--viz-abs-2)', other: 'var(--viz-abs-3)' };
 
 export const seriesColor = (name, i = 0) =>
-  name === 'All centers' ? 'var(--viz-ink)' : CENTER_COLOR[name] || EXTRA_COLORS[i % EXTRA_COLORS.length];
+  name.startsWith('All centers') ? 'var(--viz-ink)' : CENTER_COLOR[name] || EXTRA_COLORS[i % EXTRA_COLORS.length];
 
 function useWidth() {
   const ref = useRef(null);
@@ -44,7 +44,7 @@ function Legend({ items, kind = 'line' }) {
       {items.map((it) => (
         <span key={it.name} className="viz-legend-item">
           {kind === 'line'
-            ? <svg width="16" height="8" aria-hidden="true"><line x1="1" y1="4" x2="15" y2="4" stroke={it.color} strokeWidth="2" strokeLinecap="round" /></svg>
+            ? <svg width="16" height="8" aria-hidden="true"><line x1="3" y1="4" x2="13" y2="4" stroke={it.color} strokeWidth={it.emphasis ? 7 : 2} strokeOpacity={it.emphasis ? 0.3 : 1} strokeLinecap="round" /></svg>
             : <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={it.color} /></svg>}
           {it.name}
         </span>
@@ -69,8 +69,8 @@ export function LineChart({ chart }) {
   const ticks = niceTicks(yMin, yMax, 4);
   const every = Math.max(1, Math.ceil(n / Math.max(2, Math.floor(iw / 64))));
   const series = chart.series.map((s, i) => ({ ...s, color: s.color ? `var(--${s.color})` : seriesColor(s.name, i) }));
-  // draw emphasised series last so it sits on top
-  const ordered = [...series.filter((s) => !s.emphasis), ...series.filter((s) => s.emphasis)];
+  // the emphasised (overall) series is a wide translucent band underneath, so the center lines stay visible on top
+  const ordered = [...series.filter((s) => s.emphasis), ...series.filter((s) => !s.emphasis)];
 
   const path = (vals) => {
     let d = '';
@@ -92,7 +92,7 @@ export function LineChart({ chart }) {
 
   return (
     <div className="viz">
-      {series.length > 1 && <Legend items={series} />}
+      {series.length > 1 && <Legend items={[...series.filter((s) => !s.emphasis), ...series.filter((s) => s.emphasis)]} />}
       <div className="viz-plot" ref={ref}>
         <svg width={width} height={H} role="img" aria-label={`Line chart: ${series.map((s) => s.name).join(', ')} by week`}>
           {ticks.map((t) => (
@@ -112,7 +112,7 @@ export function LineChart({ chart }) {
           ))}
           {hover != null && <line x1={x(hover)} x2={x(hover)} y1={m.t} y2={m.t + ih} className="viz-crosshair" />}
           {ordered.map((s) => (
-            <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" />
+            <path key={s.name} d={path(s.values)} fill="none" stroke={s.color} strokeWidth={s.emphasis ? 7 : 2} strokeOpacity={s.emphasis ? 0.3 : 1} strokeLinejoin="round" strokeLinecap="round" />
           ))}
           {ordered.map((s) => {
             const li = lastIdx(s.values);

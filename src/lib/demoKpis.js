@@ -17,31 +17,31 @@ function coverage(o) {
   const target = Number(o.target ?? 100), warn = Number(o.warn ?? 95);
   return {
     status: lowest >= target ? 'good' : lowest >= warn ? 'warn' : 'bad',
-    headline: { value: 99.4, unit: '%', label: 'over 8 weeks, all centers', delta: { value: -0.6, previous: 100, unit: 'pts', better: 'up', label: 'vs previous 8 weeks' } },
+    headline: { value: 98.2, unit: '%', label: 'of days with every center covered, over 8 weeks', delta: { value: -1.8, previous: 100, unit: 'pts', better: 'up', label: 'vs previous 8 weeks' } },
     trend: {
       title: 'Monthly coverage — last 6 months',
       chart: {
         kind: 'line', unit: '%', categories: MONTHS6,
         series: [
           ...centers.map((c) => ({ name: c, values: { Bangalore: [null, null, 100, 100, 100, 100], Warsaw: [null, null, 100, 100, 96.7, 100], 'Mexico City': [null, null, 100, 100, 100, 100] }[c] })),
-          ...(centers.length > 1 ? [{ name: 'All centers', values: [null, null, 100, 100, 98.9, 100], emphasis: true }] : []),
+          ...(centers.length > 1 ? [{ name: 'All centers covered', values: [null, null, 100, 100, 96.7, 100], emphasis: true }] : []),
         ],
         reference: [{ value: target, label: `Target ${target}%`, kind: 'target' }], yMin: 90, yMax: 100,
       },
       table: { columns: ['Month', 'All'], rows: MONTHS6.map((mo, i) => [mo, [null, null, 100, 100, 98.9, 100][i] ?? 'no schedule']) },
       note: 'Months without a saved schedule are empty. (Demo data.)',
     },
-    facts: [{ label: 'This week', value: '100%' }, { label: 'Lowest center-week', value: '85.7% (Warsaw, Wk 47 · 16 Nov)' }],
+    facts: [{ label: 'This week', value: '100%' }, { label: 'Lowest week', value: '85.7% (Wk 47 · 16 Nov)' }, { label: 'Days with a center uncovered', value: '1 of 56' }],
     chart: {
       kind: 'line', unit: '%', categories: WEEKS,
-      series: [...centers.map((c) => ({ name: c, values: base[c] })), ...(centers.length > 1 ? [{ name: 'All centers', values: all, emphasis: true }] : [])],
+      series: [...centers.map((c) => ({ name: c, values: base[c] })), ...(centers.length > 1 ? [{ name: 'All centers covered', values: WEEKS.map((_, i) => Math.min(...centers.map((c) => base[c][i]))), emphasis: true }] : [])],
       reference: [{ value: target, label: `Target ${target}%`, kind: 'target' }], yMin: 80, yMax: 100,
     },
     table: {
-      columns: ['Week', ...centers, ...(centers.length > 1 ? ['All'] : [])],
-      rows: WEEKS.map((w, i) => [w, ...centers.map((c) => `${base[c][i]}%`), ...(centers.length > 1 ? [`${all[i]}%`] : [])]),
+      columns: ['Week', ...centers, ...(centers.length > 1 ? ['All centers covered'] : [])],
+      rows: WEEKS.map((w, i) => [w, ...centers.map((c) => `${base[c][i]}%`), ...(centers.length > 1 ? [`${Math.min(...centers.map((c) => base[c][i]))}%`] : [])]),
     },
-    notes: ['Coverage = days with at least one person on duty ÷ days.', 'Demo data.'],
+    notes: ['A day counts as covered only when every center in the chain (Bangalore → Warsaw → Mexico City) has at least one person on duty.', 'Demo data.'],
     period: 'Last 8 weeks (incl. current): 12 Oct – 6 Dec 2026',
   };
 }
