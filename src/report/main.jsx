@@ -8,7 +8,7 @@ import { KpiChart } from '../components/Charts.jsx';
 import { logoFor } from '../lib/logos.js';
 
 function Report({ data }) {
-  useEffect(() => { requestAnimationFrame(() => requestAnimationFrame(() => { window.__REPORT_READY__ = true; })); }, []);
+  useEffect(() => { const t = setTimeout(() => { window.__REPORT_READY__ = true; }, 150); return () => clearTimeout(t); }, []);
   return (
     <div className="report-page">
       {(data.logos || []).map((t) => logoFor(t) && (
