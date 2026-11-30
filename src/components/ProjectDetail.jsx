@@ -1,0 +1,153 @@
+import React, { useState } from 'react';
+import { AUTH_TYPES, connectorById } from '../lib/catalog.js';
+import { Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
+import ProjectModal from './ProjectModal.jsx';
+import ApiModal from './ApiModal.jsx';
+import { phaseOf } from './Overview.jsx';
+
+const SCHEDULE = { manual: 'Manual only', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
+const STEPS = [
+  { n: 1, label: 'Project', text: 'Name, owner, recipients' },
+  { n: 2, label: 'APIs', text: 'Environments to read from' },
+  { n: 3, label: 'KPIs', text: 'Metrics & thresholds' },
+  { n: 4, label: 'Charts', text: 'Visualisations' },
+  { n: 5, label: 'Report', text: 'Email delivery' },
+];
+
+export default function ProjectDetail({ project, secrets, api }) {
+  const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [apiModal, setApiModal] = useState(null); // null | 'new' | apiEntry
+  const [removing, setRemoving] = useState(null);
+  const phase = phaseOf(project);
+
+  const secretState = (a) => {
+    if (!AUTH_TYPES[a.authType]?.secret) return { cls: 'neutral', label: 'No credential' };
+    const stored = secrets ? secrets.includes(a.secretName) : !!a.secretSetAt;
+    return stored ? { cls: 'good', label: 'Credential stored' } : { cls: 'warn', label: 'Credential missing' };
+  };
+
+  return (
+    <>
+      <a href="#/" className="back">← All projects</a>
+      <section className="page-head">
+        <div>
+          <div className="title-row">
+            <h1>{project.name}</h1>
+            <StatusPill status={project.status} />
+          </div>
+          {project.description && <p className="muted lead">{project.description}</p>}
+          {!!project.tags?.length && (
+            <div className="tags">{project.tags.map((t) => <span key={t} className="tag">{t}</span>)}</div>
+          )}
+        </div>
+        <div className="actions">
+          <button className="btn ghost" onClick={() => setEditing(true)}>Edit</button>
+          <button className="btn ghost danger-text" onClick={() => setDeleting(true)}>Delete</button>
+        </div>
+      </section>
+
+      <dl className="meta">
+        <div><dt>Owner</dt><dd>{project.owner || '—'}</dd></div>
+        <div><dt>Schedule</dt><dd>{SCHEDULE[project.schedule] || '—'}</dd></div>
+        <div><dt>Recipients</dt><dd>{project.recipients?.join(', ') || '—'}</dd></div>
+        <div><dt>Created</dt><dd>{fmtDate(project.createdAt)}</dd></div>
+        <div><dt>File</dt><dd className="mono small">projects/{project.id}.json</dd></div>
+      </dl>
+
+      <ol className="stepper">
+        {STEPS.map((s) => (
+          <li key={s.n} className={s.n < phase + 1 ? 'done' : s.n === phase + 1 ? 'current' : ''}>
+            <span className="step-n">{s.n < phase + 1 ? '✓' : s.n}</span>
+            <span><strong>{s.label}</strong><span className="muted small">{s.text}</span></span>
+          </li>
+        ))}
+      </ol>
+
+      <section className="section">
+        <div className="section-head">
+          <h2>API connections <span className="count">{project.apis.length}</span></h2>
+          <button className="btn primary" onClick={() => setApiModal('new')}>+ Add API</button>
+        </div>
+        {!project.apis.length ? (
+          <div className="empty small-empty">
+            <p className="muted">No environments connected yet. Add the systems this project should pull KPIs from.</p>
+            <button className="btn" onClick={() => setApiModal('new')}>Browse connectors</button>
+          </div>
+        ) : (
+          <div className="api-list">
+            {project.apis.map((a) => {
+              const c = connectorById(a.type);
+              const st = secretState(a);
+              return (
+                <div key={a.id} className="api-row">
+                  <Monogram text={c?.name || a.type} category={c?.category} />
+                  <div className="api-main">
+                    <strong>{a.name}</strong>
+                    <span className="muted small">{c?.name || a.type} · {AUTH_TYPES[a.authType]?.label}</span>
+                    {a.baseUrl && <span className="mono small url">{a.baseUrl}</span>}
+                  </div>
+                  <div className="api-settings small muted">
+                    {Object.entries(a.settings || {}).slice(0, 3).map(([k, v]) => (
+                      <span key={k}><span className="k">{k}</span> {String(v).split('\n')[0]}</span>
+                    ))}
+                  </div>
+                  <span className={`pill ${st.cls}`}>{st.label}</span>
+                  <div className="row-actions">
+                    <button className="btn ghost sm" onClick={() => setApiModal(a)}>Edit</button>
+                    <button className="btn ghost sm danger-text" onClick={() => setRemoving(a)}>Remove</button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </section>
+
+      <section className="section">
+        <div className="section-head"><h2>KPIs & charts</h2></div>
+        <div className="next-card">
+          <p><strong>Next step.</strong> Once the APIs are in place, the KPIs (what to measure, how to calculate, targets) and the diagrams for this project will be defined here.</p>
+        </div>
+      </section>
+
+      {editing && (
+        <ProjectModal
+          project={project}
+          user={{ email: project.owner }}
+          onClose={() => setEditing(false)}
+          onSave={async (p) => { await api.save(p, 'Project saved'); setEditing(false); }}
+        />
+      )}
+      {deleting && (
+        <Confirm
+          title={`Delete “${project.name}”?`}
+          text={`This removes projects/${project.id}.json from report-os-data and deletes the ${project.apis.filter((a) => a.secretName).length} stored credential(s). Git history keeps old versions of the file.`}
+          onConfirm={() => api.remove(project)}
+          onClose={() => setDeleting(false)}
+        />
+      )}
+      {apiModal && (
+        <ApiModal
+          project={project}
+          existing={apiModal === 'new' ? null : apiModal}
+          secrets={secrets}
+          api={api}
+          onClose={() => setApiModal(null)}
+        />
+      )}
+      {removing && (
+        <Confirm
+          title={`Remove ${removing.name}?`}
+          text={removing.secretName ? `The connection and its stored credential ${removing.secretName} will be deleted.` : 'The connection will be removed from this project.'}
+          confirmLabel="Remove"
+          onConfirm={async () => {
+            if (removing.secretName) await api.removeSecret(removing.secretName);
+            await api.save({ ...project, apis: project.apis.filter((x) => x.id !== removing.id) }, `Removed ${removing.name}`);
+          }}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+    </>
+  );
+}

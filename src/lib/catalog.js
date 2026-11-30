@@ -1,0 +1,209 @@
+// Connector catalog: which environments a project can pull KPIs from.
+// Only non-secret settings are defined here; credentials go to GitHub Actions secrets.
+
+export const AUTH_TYPES = {
+  none: { label: 'No authentication', secret: false },
+  bearer: { label: 'Bearer token', secret: 'Token' },
+  basic: { label: 'Basic (user + token/password)', secret: 'Token / password', username: true },
+  'apikey-header': { label: 'API key in header', secret: 'API key', headerName: true },
+  'apikey-query': { label: 'API key in query string', secret: 'API key', paramName: true },
+  'service-account': { label: 'Google service account (JSON key)', secret: 'Service-account JSON', multiline: true },
+};
+
+export const CATEGORIES = [
+  { id: 'delivery', label: 'Delivery & engineering' },
+  { id: 'ops', label: 'Operations & monitoring' },
+  { id: 'business', label: 'Business & service' },
+  { id: 'generic', label: 'Generic sources' },
+];
+
+export const CONNECTORS = [
+  // Delivery & engineering
+  {
+    id: 'jira', name: 'Jira Cloud', category: 'delivery',
+    blurb: 'Issues, sprints, velocity, cycle time, SLA breaches.',
+    baseUrl: 'https://your-domain.atlassian.net', auth: ['basic', 'bearer'],
+    usernameLabel: 'Atlassian account email',
+    settings: [
+      { key: 'projectKeys', label: 'Project keys', placeholder: 'OPS, PEOPLE' },
+      { key: 'jql', label: 'Base JQL filter', placeholder: 'project = OPS AND created >= -90d' },
+      { key: 'boardId', label: 'Board ID (for sprints)', placeholder: '42' },
+    ],
+    docs: 'https://developer.atlassian.com/cloud/jira/platform/rest/v3/',
+  },
+  {
+    id: 'confluence', name: 'Confluence Cloud', category: 'delivery',
+    blurb: 'Page counts, updates, documentation freshness.',
+    baseUrl: 'https://your-domain.atlassian.net/wiki', auth: ['basic', 'bearer'],
+    usernameLabel: 'Atlassian account email',
+    settings: [{ key: 'spaceKeys', label: 'Space keys', placeholder: 'OPS, SOP' }],
+    docs: 'https://developer.atlassian.com/cloud/confluence/rest/v2/',
+  },
+  {
+    id: 'github', name: 'GitHub', category: 'delivery',
+    blurb: 'PRs, lead time, deployments, Actions runs, issues.',
+    baseUrl: 'https://api.github.com', auth: ['bearer'],
+    settings: [
+      { key: 'owner', label: 'Owner / organisation', placeholder: 'HenryAI-stack' },
+      { key: 'repos', label: 'Repositories', placeholder: 'people-os, recruit-os' },
+    ],
+    docs: 'https://docs.github.com/en/rest',
+  },
+  {
+    id: 'gitlab', name: 'GitLab', category: 'delivery',
+    blurb: 'Merge requests, pipelines, deployment frequency.',
+    baseUrl: 'https://gitlab.com/api/v4', auth: ['bearer'],
+    settings: [{ key: 'projectIds', label: 'Project IDs / paths', placeholder: 'group/project' }],
+    docs: 'https://docs.gitlab.com/ee/api/rest/',
+  },
+  {
+    id: 'azure-devops', name: 'Azure DevOps', category: 'delivery',
+    blurb: 'Work items, boards, pipelines, releases.',
+    baseUrl: 'https://dev.azure.com/your-org', auth: ['basic'],
+    usernameLabel: 'Username (any value for PAT)',
+    settings: [{ key: 'project', label: 'Project', placeholder: 'Operations' }],
+    docs: 'https://learn.microsoft.com/rest/api/azure/devops/',
+  },
+  {
+    id: 'jenkins', name: 'Jenkins', category: 'delivery',
+    blurb: 'Build success rate, duration, queue time.',
+    baseUrl: 'https://jenkins.example.com', auth: ['basic'],
+    usernameLabel: 'Jenkins user',
+    settings: [{ key: 'jobs', label: 'Jobs', placeholder: 'app-build, app-deploy' }],
+    docs: 'https://www.jenkins.io/doc/book/using/remote-access-api/',
+  },
+  {
+    id: 'sonar', name: 'SonarQube / SonarCloud', category: 'delivery',
+    blurb: 'Coverage, bugs, vulnerabilities, code smells.',
+    baseUrl: 'https://sonarcloud.io', auth: ['bearer'],
+    settings: [{ key: 'projectKeys', label: 'Project keys', placeholder: 'org_app' }],
+    docs: 'https://docs.sonarsource.com/sonarqube-cloud/advanced-setup/web-api/',
+  },
+
+  // Operations & monitoring
+  {
+    id: 'servicenow', name: 'ServiceNow', category: 'ops',
+    blurb: 'Incidents, MTTR, SLA compliance, change success.',
+    baseUrl: 'https://your-instance.service-now.com', auth: ['basic', 'bearer'],
+    usernameLabel: 'ServiceNow user',
+    settings: [
+      { key: 'table', label: 'Table', placeholder: 'incident' },
+      { key: 'query', label: 'Encoded query', placeholder: 'assignment_group=OPS^active=true' },
+    ],
+    docs: 'https://developer.servicenow.com/dev.do#!/reference/api/latest/rest/c_TableAPI',
+  },
+  {
+    id: 'prometheus', name: 'Prometheus', category: 'ops',
+    blurb: 'Availability, latency, error rates via PromQL.',
+    baseUrl: 'https://prometheus.example.com', auth: ['none', 'bearer', 'basic'],
+    settings: [{ key: 'queries', label: 'PromQL queries (one per line)', placeholder: 'avg_over_time(up[7d])', multiline: true }],
+    docs: 'https://prometheus.io/docs/prometheus/latest/querying/api/',
+  },
+  {
+    id: 'grafana', name: 'Grafana', category: 'ops',
+    blurb: 'Dashboard panels and datasource queries.',
+    baseUrl: 'https://your-stack.grafana.net', auth: ['bearer'],
+    settings: [{ key: 'dashboardUids', label: 'Dashboard UIDs', placeholder: 'abc123' }],
+    docs: 'https://grafana.com/docs/grafana/latest/developers/http_api/',
+  },
+  {
+    id: 'datadog', name: 'Datadog', category: 'ops',
+    blurb: 'Metrics, monitors, SLOs.',
+    baseUrl: 'https://api.datadoghq.eu', auth: ['apikey-header'],
+    defaultHeader: 'DD-API-KEY',
+    settings: [{ key: 'appKeySecret', label: 'Application key secret name (optional)', placeholder: 'RPT_DD_APP_KEY' }],
+    docs: 'https://docs.datadoghq.com/api/latest/',
+  },
+  {
+    id: 'pagerduty', name: 'PagerDuty', category: 'ops',
+    blurb: 'Incidents, on-call load, acknowledge / resolve times.',
+    baseUrl: 'https://api.pagerduty.com', auth: ['apikey-header'],
+    defaultHeader: 'Authorization',
+    settings: [{ key: 'serviceIds', label: 'Service IDs', placeholder: 'PABC123' }],
+    docs: 'https://developer.pagerduty.com/api-reference/',
+  },
+  {
+    id: 'uptime', name: 'Uptime / health endpoint', category: 'ops',
+    blurb: 'Simple HTTP checks: status code and response time.',
+    baseUrl: 'https://app.example.com/health', auth: ['none', 'bearer', 'apikey-header'],
+    settings: [{ key: 'expectStatus', label: 'Expected status', placeholder: '200' }],
+  },
+
+  // Business & service
+  {
+    id: 'google-sheets', name: 'Google Sheets', category: 'business',
+    blurb: 'Read any range — manual trackers, exports, targets.',
+    baseUrl: 'https://sheets.googleapis.com/v4', auth: ['service-account', 'apikey-query'],
+    settings: [
+      { key: 'spreadsheetId', label: 'Spreadsheet ID', placeholder: '1AbC…' },
+      { key: 'range', label: 'Range', placeholder: 'KPIs!A1:F200' },
+    ],
+    docs: 'https://developers.google.com/sheets/api/reference/rest',
+  },
+  {
+    id: 'ga4', name: 'Google Analytics 4', category: 'business',
+    blurb: 'Users, sessions, conversions, engagement.',
+    baseUrl: 'https://analyticsdata.googleapis.com/v1beta', auth: ['service-account'],
+    settings: [{ key: 'propertyId', label: 'GA4 property ID', placeholder: '123456789' }],
+    docs: 'https://developers.google.com/analytics/devguides/reporting/data/v1',
+  },
+  {
+    id: 'zendesk', name: 'Zendesk', category: 'business',
+    blurb: 'Tickets, first response time, CSAT.',
+    baseUrl: 'https://your-subdomain.zendesk.com/api/v2', auth: ['basic'],
+    usernameLabel: 'Agent email + "/token"',
+    settings: [{ key: 'viewId', label: 'View ID (optional)', placeholder: '360001' }],
+    docs: 'https://developer.zendesk.com/api-reference/',
+  },
+  {
+    id: 'hubspot', name: 'HubSpot', category: 'business',
+    blurb: 'Deals, pipeline value, contacts, tickets.',
+    baseUrl: 'https://api.hubapi.com', auth: ['bearer'],
+    settings: [{ key: 'objects', label: 'Objects', placeholder: 'deals, tickets' }],
+    docs: 'https://developers.hubspot.com/docs/api/overview',
+  },
+  {
+    id: 'salesforce', name: 'Salesforce', category: 'business',
+    blurb: 'Opportunities, cases, SOQL reports.',
+    baseUrl: 'https://your-domain.my.salesforce.com', auth: ['bearer'],
+    settings: [{ key: 'soql', label: 'SOQL query', placeholder: 'SELECT COUNT() FROM Case WHERE IsClosed = false', multiline: true }],
+    docs: 'https://developer.salesforce.com/docs/atlas.en-us.api_rest.meta/api_rest/',
+  },
+
+  // Generic
+  {
+    id: 'rest', name: 'Generic REST / JSON', category: 'generic',
+    blurb: 'Any HTTP JSON endpoint — pick values with JSONPath.',
+    baseUrl: 'https://api.example.com', auth: ['none', 'bearer', 'basic', 'apikey-header', 'apikey-query'],
+    settings: [
+      { key: 'endpoints', label: 'Endpoints (one per line)', placeholder: '/v1/stats\n/v1/tickets?status=open', multiline: true },
+    ],
+  },
+  {
+    id: 'graphql', name: 'Generic GraphQL', category: 'generic',
+    blurb: 'Any GraphQL endpoint with stored queries.',
+    baseUrl: 'https://api.example.com/graphql', auth: ['none', 'bearer', 'apikey-header'],
+    settings: [{ key: 'query', label: 'Query', placeholder: '{ stats { open closed } }', multiline: true }],
+  },
+  {
+    id: 'file', name: 'CSV / JSON file URL', category: 'generic',
+    blurb: 'Fetch a published CSV or JSON file on a schedule.',
+    baseUrl: 'https://example.com/export.csv', auth: ['none', 'bearer', 'basic'],
+    settings: [{ key: 'format', label: 'Format', placeholder: 'csv' }],
+  },
+  {
+    id: 'manual', name: 'Manual input', category: 'generic',
+    blurb: 'Values you type in yourself, e.g. monthly targets.',
+    baseUrl: '', auth: ['none'],
+    settings: [],
+  },
+];
+
+export const connectorById = (id) => CONNECTORS.find((c) => c.id === id);
+
+export const slug = (s) =>
+  String(s).toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'item';
+
+export const secretNameFor = (projectId, apiId) =>
+  `RPT_${projectId}_${apiId}`.toUpperCase().replace(/[^A-Z0-9_]/g, '_').slice(0, 100);
