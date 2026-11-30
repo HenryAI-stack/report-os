@@ -119,12 +119,13 @@ KPI_TEMPLATES.logicmonitor = [
   {
     id: 'lm-resolve-time',
     name: 'Time to resolve',
-    description: 'Median and 90th-percentile time from alert start to clear, per severity, for alerts cleared in each week or month.',
+    description: 'Median and 90th-percentile time from alert start to clear, per severity, for alerts cleared in each week or month (self-clearing alerts left out).',
     charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
     options: [
       sevField(['critical', 'error']),
       { key: 'targetHours', label: 'Green when the median is at most (hours)', type: 'number', default: 4, min: 0, max: 1000 },
       { key: 'warnHours', label: 'Amber up to (hours)', type: 'number', default: 24, min: 0, max: 10000, help: 'Above this is red.' },
+      { key: 'minOpenMinutes', label: 'Ignore alerts that cleared by themselves within … minutes', type: 'number', default: 15, min: 0, max: 1440, help: 'Short, self-clearing (flapping) alerts would otherwise pull the median to 0.' },
       sdtField,
       ...viewFields,
     ],
