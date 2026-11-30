@@ -68,6 +68,24 @@ export const KPI_TEMPLATES = {
         trendField,
       ],
     },
+    {
+      id: 'utilization',
+      name: 'Utilization per person',
+      description: 'Scheduled hours ÷ available hours per person and month. Available = Mon–Fri minus the center’s national holidays (from PeopleOS) minus leave days.',
+      charts: [{ id: 'bars', label: 'Bar chart' }, { id: 'table', label: 'Table only' }],
+      options: [
+        {
+          key: 'period', label: 'Month', type: 'select', default: 'current-month',
+          options: [{ value: 'current-month', label: 'Current month' }, { value: 'previous-month', label: 'Previous month' }, { value: 'next-month', label: 'Next month (planned)' }],
+        },
+        centersField,
+        { key: 'greenMin', label: 'Green from (%)', type: 'number', default: 85, min: 0, max: 300 },
+        { key: 'greenMax', label: 'Green up to (%)', type: 'number', default: 105, min: 0, max: 300 },
+        { key: 'amberMin', label: 'Amber from (%)', type: 'number', default: 70, min: 0, max: 300, help: 'Below this is red.' },
+        { key: 'amberMax', label: 'Amber up to (%)', type: 'number', default: 115, min: 0, max: 300, help: 'Above this is red.' },
+        trendField,
+      ],
+    },
   ],
 };
 

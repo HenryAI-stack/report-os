@@ -109,7 +109,34 @@ function absence(o) {
   };
 }
 
-const FNS = { 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence };
+function utilizationDemo(o) {
+  const rows = [['Demo Ravi', 'Bangalore', 100], ['Demo Priya', 'Bangalore', 94.7], ['Demo Arjun', 'Bangalore', 105.3],
+    ['Demo Łukasz', 'Warsaw', 120], ['Demo Anna', 'Warsaw', 95], ['Demo Marek', 'Warsaw', 80],
+    ['Demo Sofía', 'Mexico City', 100], ['Demo Diego', 'Mexico City', 94.7], ['Demo Ana', 'Mexico City', 89.5]]
+    .filter(([, c]) => !o.centers?.length || o.centers.includes(c));
+  const g = [Number(o.greenMin ?? 85), Number(o.greenMax ?? 105)], a = [Number(o.amberMin ?? 70), Number(o.amberMax ?? 115)];
+  const band = (u) => (u >= g[0] && u <= g[1] ? 'good' : u >= a[0] && u <= a[1] ? 'warn' : 'bad');
+  return {
+    status: rows.some(([, , u]) => band(u) === 'bad') ? 'bad' : rows.some(([, , u]) => band(u) === 'warn') ? 'warn' : 'good',
+    headline: { value: 97.6, unit: '%', label: 'team utilization, Nov 26', delta: { value: 1.6, previous: 96, unit: 'pts', better: null, label: 'vs previous month' } },
+    facts: [{ label: 'Highest', value: '120% (Demo Łukasz)' }, { label: 'Lowest', value: '80% (Demo Marek)' }, { label: `Outside ${g[0]}–${g[1]}%`, value: '2 of 9 people' }],
+    chart: {
+      kind: 'bars', unit: '%', reference: [{ value: 100, label: '100%', kind: 'target' }], band: { from: g[0], to: g[1], label: `target ${g[0]}–${g[1]}%` },
+      items: rows.map(([label, group, value]) => ({ label, group, value, flag: band(value), detail: '152 h scheduled of 152 h available · 2 holidays · 0 leave days (demo)' })),
+    },
+    trend: {
+      title: 'Utilization per month — last 6 months',
+      chart: { kind: 'line', unit: '%', categories: MONTHS6, series: [{ name: 'Bangalore', values: [null, null, null, 96.7, 100, 92] }, { name: 'Warsaw', values: [null, null, null, 93.9, 98.3, 90] }, { name: 'Mexico City', values: [null, null, null, 93.9, 94.7, 91] }, { name: 'All centers (team)', values: [null, null, null, 94.8, 97.6, 91] , emphasis: true }], reference: [{ value: 100, label: '100%', kind: 'target' }], yMin: 60, yMax: 120 },
+      table: { columns: ['Month', 'Team'], rows: MONTHS6.map((mo, i) => [mo, [null, null, null, '94.8%', '97.6%', '91%'][i] ?? 'no schedule']) },
+      note: 'Demo data.',
+    },
+    table: { columns: ['Name', 'Center', 'Utilization'], rows: rows.map(([n, c, u]) => [n, c, `${u}%`]) },
+    notes: ['Utilization = scheduled hours ÷ available hours (Mon–Fri minus national holidays minus leave). Demo data.'],
+    period: 'Current month: 1 Nov – 30 Nov 2026',
+  };
+}
+
+const FNS = { 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {
   return {

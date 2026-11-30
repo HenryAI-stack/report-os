@@ -39,6 +39,10 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
     e.preventDefault();
     setErr('');
     if (template?.id === 'weekly-coverage' && Number(options.warn) > Number(options.target)) return setErr('The amber threshold must not be above the green threshold.');
+    if (template?.id === 'utilization') {
+      const [aLo, gLo, gHi, aHi] = ['amberMin', 'greenMin', 'greenMax', 'amberMax'].map((k) => Number(options[k]));
+      if (!(aLo <= gLo && gLo <= gHi && gHi <= aHi)) return setErr('Thresholds must be in order: amber from ≤ green from ≤ green up to ≤ amber up to.');
+    }
     const now = new Date().toISOString();
     const kpi = {
       id: kpiId, name: name.trim() || template.name, template: template.id, apiId,

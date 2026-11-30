@@ -404,11 +404,88 @@ export function ColumnChart({ chart }) {
   );
 }
 
+// ---------- horizontal bars (utilization per person) ----------
+export function BarChart({ chart }) {
+  const [ref, width] = useWidth();
+  const [hover, setHover] = useState(null);
+  const rows = groupRows(chart.items);
+  const ROW = 26, HEAD = 26, AXIS = 24, BAR = 14;
+  const labelW = Math.min(160, Math.max(110, width * 0.22));
+  const m = { l: labelW, r: 74 };
+  const iw = width - m.l - m.r;
+  const refs = chart.reference || [];
+  const top = Math.max(100, ...chart.items.map((i) => i.value), chart.band?.to || 0);
+  const xMax = Math.ceil((top + 5) / 20) * 20;
+  const x = (v) => m.l + (Math.max(0, v) / xMax) * iw;
+  const ticks = niceTicks(0, xMax, Math.min(6, Math.floor(iw / 60)));
+  let yPos = 18;
+  const layout = rows.map((r) => { const y0 = yPos; yPos += r.header ? HEAD : ROW; return { ...r, y: y0 }; });
+  const H = yPos + AXIS;
+  const unit = chart.unit === '%' ? '%' : ` ${chart.unit || ''}`;
+  const barPath = (x0, x1, y0, h) => {
+    const r = Math.min(4, (x1 - x0) / 2, h / 2);
+    return `M${x0},${y0}H${x1 - r}Q${x1},${y0} ${x1},${y0 + r}V${y0 + h - r}Q${x1},${y0 + h} ${x1 - r},${y0 + h}H${x0}Z`;
+  };
+
+  return (
+    <div className="viz">
+      <div className="viz-legend">
+        {chart.band && <span className="viz-legend-item"><svg width="14" height="10" aria-hidden="true"><rect width="14" height="10" rx="2" className="viz-band" /></svg>{chart.band.label}</span>}
+        <span className="viz-legend-item"><span className="viz-flag">⚠</span>outside the amber range</span>
+        <span className="viz-legend-item"><span className="viz-flag warn">▲</span>outside the target</span>
+      </div>
+      <div className="viz-plot" ref={ref}>
+        <svg width={width} height={H} role="img" aria-label="Utilization per person">
+          {chart.band && <rect x={x(chart.band.from)} y={10} width={Math.max(0, x(chart.band.to) - x(chart.band.from))} height={H - AXIS - 10} className="viz-band" />}
+          {ticks.map((t) => (
+            <g key={t}>
+              <line x1={x(t)} x2={x(t)} y1={10} y2={H - AXIS} className="viz-grid" />
+              <text x={x(t)} y={H - 7} className="viz-tick" textAnchor="middle">{t}{unit}</text>
+            </g>
+          ))}
+          <line x1={x(0)} x2={x(0)} y1={10} y2={H - AXIS} className="viz-baseline" />
+          {refs.map((r) => (
+            <g key={r.label}>
+              <line x1={x(r.value)} x2={x(r.value)} y1={10} y2={H - AXIS} className="viz-ref" />
+              <text x={x(r.value)} y={8} className="viz-ref-label" textAnchor="middle">{r.label}</text>
+            </g>
+          ))}
+          {layout.map((r) => {
+            if (r.header) return <text key={`h-${r.header}`} x={0} y={r.y + 17} className="viz-group">{r.header}</text>;
+            const it = r.item;
+            const y0 = r.y + (ROW - BAR) / 2;
+            const active = hover === it;
+            const mark = it.flag === 'bad' ? ' ⚠' : it.flag === 'warn' ? ' ▲' : '';
+            return (
+              <g key={`${it.group}-${it.label}`} className={`viz-row ${active ? 'is-active' : ''}`} tabIndex={0}
+                aria-label={`${it.label}: ${it.value}${unit}. ${it.detail || ''}`}
+                onPointerEnter={() => setHover(it)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(it)} onBlur={() => setHover(null)}>
+                <rect x={0} y={r.y} width={width} height={ROW} className="viz-row-hit" />
+                <text x={10} y={r.y + ROW / 2} className="viz-row-label" dominantBaseline="middle">{it.label}</text>
+                {it.value > 0 && <path d={barPath(x(0), Math.max(x(0) + 2, x(it.value)), y0, BAR)} fill={seriesColor(it.group)} />}
+                <text x={x(it.value) + 6} y={r.y + ROW / 2} className={`viz-row-value ${it.flag === 'bad' ? 'is-bad' : ''}`} dominantBaseline="middle">{it.value}{unit}{mark}</text>
+              </g>
+            );
+          })}
+        </svg>
+        {hover && (
+          <Tooltip x={x(hover.value)} y={layout.find((r) => r.item === hover).y} width={width}>
+            <div className="viz-tip-title">{hover.label} · {hover.group}</div>
+            <div className="viz-tip-row"><strong>{hover.value}{unit}</strong><span>utilization</span></div>
+            {hover.detail && <div className="viz-tip-row"><span>{hover.detail}</span></div>}
+          </Tooltip>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function KpiChart({ chart }) {
   if (!chart) return null;
   if (chart.kind === 'line') return <LineChart chart={chart} />;
   if (chart.kind === 'range') return chart.items.length ? <RangeChart chart={chart} /> : <p className="muted small">No shifts in this period.</p>;
   if (chart.kind === 'columns') return <ColumnChart chart={chart} />;
+  if (chart.kind === 'bars') return chart.items.length ? <BarChart chart={chart} /> : <p className="muted small">Nobody on the schedule this month.</p>;
   if (chart.kind === 'stacked') return chart.items.length ? <StackedBarChart chart={chart} /> : <p className="muted small">Nobody in scope.</p>;
   return null;
 }
