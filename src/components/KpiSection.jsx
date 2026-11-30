@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadSnapshot, runCollect } from '../lib/store.js';
 import { STATUS_META, templateById } from '../lib/kpis.js';
+import { logoFor } from '../lib/logos.js';
+import { connectorById } from '../lib/catalog.js';
 import { Confirm } from './ui.jsx';
 import { KpiChart } from './Charts.jsx';
 import {
@@ -38,6 +40,10 @@ const sameDefinition = (k, r) => r && r.template === k.template && r.apiId === k
 
 export default function KpiSection({ project, api }) {
   const [snap, setSnap] = useState({ loading: true, data: null });
+  const connOf = (k) => {
+    const a = (project.apis || []).find((x) => x.id === k.apiId);
+    return a ? { type: a.type, name: a.name || connectorById(a.type)?.name || a.type } : null;
+  };
   const [run, setRun] = useState(null); // { state, started } | { error, runUrl }
   const [modal, setModal] = useState(null); // 'new' | kpi
   const [removing, setRemoving] = useState(null);
@@ -177,6 +183,7 @@ export default function KpiSection({ project, api }) {
                 <SortableKpi
                   key={k.id}
                   kpi={k}
+                  conn={connOf(k)}
                   result={results.get(k.id)}
                   stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
                   loading={snap.loading}
@@ -193,7 +200,7 @@ export default function KpiSection({ project, api }) {
           <DragOverlay dropAnimation={{ duration: 160, easing: 'ease-out' }}>
             {dragId ? (() => {
               const k = kpis.find((x) => x.id === dragId);
-              return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} result={results.get(k.id)} view={view} /></div> : null;
+              return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} conn={connOf(k)} result={results.get(k.id)} view={view} /></div> : null;
             })() : null}
           </DragOverlay>
         </DndContext>
@@ -226,16 +233,22 @@ const fmtUnit = (h) => (!h?.unit ? '' : h.unit === '%' ? '%' : ` ${h.unit}`);
 
 const pickView = (result, view) => (result?.views ? { ...result, ...result.views[view] } : result);
 
-function KpiTile({ kpi, result: raw, view, stale, loading, dim, onToggle, grip }) {
+function ConnLogo({ conn }) {
+  const src = conn && logoFor(conn.type);
+  if (!src) return null;
+  return <img className="kpi-logo" src={src} alt="" title={conn.name} width="18" height="18" />;
+}
+
+function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, grip }) {
   const result = pickView(raw, view);
   const st = result ? STATUS_META[result.status] || STATUS_META.none : null;
   const h = result?.headline;
   return (
     <article className={`card kpi-card kpi-tile status-${result?.status || 'none'} ${dim ? 'is-dim' : ''}`}>
       {grip}
-      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${st ? `, ${st.label}` : ''}. Show details`}>
+      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}${conn ? ` (${conn.name})` : ''}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${st ? `, ${st.label}` : ''}. Show details`}>
         <span className="kpi-tile-top">
-          <span className="kpi-tile-name">{kpi.name}</span>
+          <span className="kpi-tile-name"><ConnLogo conn={conn} />{kpi.name}</span>
           <span className="kpi-chevron" aria-hidden="true">▾</span>
         </span>
         {!result ? (
@@ -293,7 +306,7 @@ function KpiCard(props) {
   return <KpiFull {...props} />;
 }
 
-function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip }) {
+function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip }) {
   const result = pickView(raw, view);
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
   const tpl = templateById(null, kpi.template);
@@ -305,7 +318,7 @@ function KpiFull({ kpi, result: raw, view, stale, loading, dim, onToggle, onEdit
       <header className="kpi-head">
         {grip}
         <button className="kpi-title kpi-title-btn" onClick={onToggle} aria-expanded="true" title="Collapse">
-          <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> {kpi.name}</h3>
+          <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> <ConnLogo conn={conn} />{kpi.name}</h3>
           <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>
         </button>
         <div className="kpi-head-right">
