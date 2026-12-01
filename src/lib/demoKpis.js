@@ -195,6 +195,11 @@ const snDemo = {
     table: { columns: ['Month', 'Median'], rows: [['Nov 26', '44 min']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
 };
 
+snDemo['sn-mi-decision'] = () => ({ status: 'bad', headline: { value: 32, unit: 'min', label: 'median proposal → decision this month', delta: { value: 7, previous: 25, unit: 'min', better: 'down', label: 'vs previous month' } },
+  facts: [{ label: 'Candidates proposed this month', value: '30 (16 promoted, 12 rejected, 2 waiting)' }, { label: 'Promoted: median decision', value: '32 min' }, { label: 'Rejected: median decision', value: 'not timed — no rejection time in the export' }, { label: 'Waiting for a decision now', value: '4 (oldest 77.3 days, INC1689847)' }],
+  chart: { kind: 'line', unit: 'min', categories: MONTHS6, series: [{ name: 'All decisions (median)', values: [null, null, 32, 25, 32, 68], emphasis: true, color: 'viz-ink' }, { name: 'Promoted (median)', values: [null, null, 32, 25, 32, 68], color: 'sev-error' }], reference: [{ value: 15, label: 'Target 15 min', kind: 'target' }], yMin: 0, yMax: 80 },
+  table: { columns: ['Month', 'Median'], rows: [['Nov 26', '32 min']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' });
+
 const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {

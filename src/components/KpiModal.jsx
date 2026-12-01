@@ -41,7 +41,7 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
     if (template?.id === 'weekly-coverage' && Number(options.warn) > Number(options.target)) return setErr('The amber threshold must not be above the green threshold.');
     if (template?.id === 'lm-acknowledgement' && Number(options.warnRate) > Number(options.targetRate)) return setErr('The amber threshold must not be above the green threshold.');
     if (['lm-resolve-time', 'sn-mi-resolve'].includes(template?.id) && Number(options.warnHours) < Number(options.targetHours)) return setErr('The amber limit must not be below the green limit.');
-    if (template?.id === 'sn-mi-triage' && Number(options.warnMinutes) < Number(options.targetMinutes)) return setErr('The amber limit must not be below the green limit.');
+    if (['sn-mi-triage', 'sn-mi-decision'].includes(template?.id) && Number(options.warnMinutes) < Number(options.targetMinutes)) return setErr('The amber limit must not be below the green limit.');
     if (template?.options.some((x) => x.key === 'severities') && !(options.severities || []).length) return setErr('Select at least one severity.');
     if (template?.id === 'utilization') {
       const [aLo, gLo, gHi, aHi] = ['amberMin', 'greenMin', 'greenMax', 'amberMax'].map((k) => Number(options[k]));
