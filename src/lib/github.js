@@ -69,17 +69,54 @@ export async function listDir(dir) {
   }
 }
 
+// ---- data encryption (same format as report-os-data/.github/scripts/lib/datafile.mjs) ----
+// Envelope { enc: "reportos-enc-1", iv, data } — AES-256-GCM, data = ciphertext + 16-byte tag, base64.
+// The key lives in the Firestore vault (and as Actions secret RPT_DATA_KEY for the jobs); kept in memory only.
+const ENC_MARK = 'reportos-enc-1';
+let cryptoKey = null;
+let dataKeyB64 = '';
+const toBytes = (b64) => Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+const toB64 = (bytes) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
+export async function setDataKey(b64) {
+  dataKeyB64 = b64 || '';
+  cryptoKey = b64 ? await crypto.subtle.importKey('raw', toBytes(b64), 'AES-GCM', false, ['encrypt', 'decrypt']) : null;
+}
+export const hasDataKey = () => !!cryptoKey;
+export const getDataKey = () => dataKeyB64;
+export const newDataKey = () => toB64(crypto.getRandomValues(new Uint8Array(32)));
+const isEnvelope = (o) => !!o && typeof o === 'object' && o.enc === ENC_MARK && typeof o.iv === 'string' && typeof o.data === 'string';
+async function decryptEnvelope(env, path) {
+  if (!cryptoKey) {
+    const e = new Error(`${path} is encrypted, but this browser has no data key — reload the page after signing in.`);
+    e.status = 'no-key';
+    throw e;
+  }
+  try {
+    const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: toBytes(env.iv) }, cryptoKey, toBytes(env.data));
+    return new TextDecoder().decode(plain);
+  } catch {
+    throw new Error(`${path} could not be decrypted with the stored data key.`);
+  }
+}
+async function encryptText(text) {
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, cryptoKey, new TextEncoder().encode(text)));
+  return JSON.stringify({ enc: ENC_MARK, iv: toB64(iv), data: toB64(ct) });
+}
+
 export async function readJson(path) {
   const f = await gh(`${repoPath}/contents/${path}?ref=${DATA_REPO.branch}&_=${Date.now()}`);
-  return { data: JSON.parse(b64decode(f.content)), sha: f.sha };
+  const raw = JSON.parse(b64decode(f.content));
+  return { data: isEnvelope(raw) ? JSON.parse(await decryptEnvelope(raw, path)) : raw, sha: f.sha };
 }
 
 export async function writeJson(path, data, sha, message) {
+  const text = JSON.stringify(data, null, 2);
   const res = await gh(`${repoPath}/contents/${path}`, {
     method: 'PUT',
     body: {
       message,
-      content: b64encode(JSON.stringify(data, null, 2) + '\n'),
+      content: b64encode(`${cryptoKey ? await encryptText(text) : text}\n`),
       branch: DATA_REPO.branch,
       ...(sha ? { sha } : {}),
     },

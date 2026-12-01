@@ -1,3 +1,4 @@
+import DataProtection from './DataProtection.jsx';
 import React, { useMemo, useState } from 'react';
 import { CONNECTORS, connectorById } from '../lib/catalog.js';
 import { Monogram, StatusPill, fmtDate } from './ui.jsx';
@@ -92,6 +93,8 @@ export default function Overview({ projects, user, onNew, loading, notFound }) {
           </div>
         )}
       </section>
+
+      <DataProtection user={user} />
 
       <section className="section">
         <div className="next-card">

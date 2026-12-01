@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { watchAuth, signOut } from './lib/auth.js';
-import { setToken, clearToken, takeLegacyToken, verifyToken } from './lib/github.js';
-import { loadVaultToken, saveVaultToken } from './lib/vault.js';
+import { setToken, clearToken, takeLegacyToken, verifyToken, setDataKey } from './lib/github.js';
+import { loadVault, saveVaultToken } from './lib/vault.js';
 import { DEV_BYPASS } from './config.js';
 import * as store from './lib/store.js';
 import Login from './components/Login.jsx';
@@ -35,7 +35,9 @@ export default function App() {
     (async () => {
       setTokenState({ state: 'loading' });
       try {
-        let t = await loadVaultToken();
+        const vault = await loadVault();
+        await setDataKey(vault.dataKey);
+        let t = vault.token;
         const legacy = takeLegacyToken();
         if (!t && legacy) {
           await verifyToken(legacy);

@@ -15,18 +15,32 @@ const explain = (e) => {
   return e?.message || String(e);
 };
 
-export async function loadVaultToken() {
+/** { token, dataKey } — the GitHub token and the key of the encrypted data files ('' if not set). */
+export async function loadVault() {
   try {
     const snap = await getDoc(ref());
-    return snap.exists() ? snap.data().token || '' : '';
+    const d = snap.exists() ? snap.data() : {};
+    return { token: d.token || '', dataKey: d.dataKey || '' };
   } catch (e) {
     throw new Error(explain(e));
   }
 }
 
+export async function loadVaultToken() {
+  return (await loadVault()).token;
+}
+
 export async function saveVaultToken(token, email) {
   try {
-    await setDoc(ref(), { token, savedBy: email, savedAt: new Date().toISOString() });
+    await setDoc(ref(), { token, savedBy: email, savedAt: new Date().toISOString() }, { merge: true });
+  } catch (e) {
+    throw new Error(explain(e));
+  }
+}
+
+export async function saveVaultDataKey(dataKey, email) {
+  try {
+    await setDoc(ref(), { dataKey, dataKeySavedBy: email, dataKeySavedAt: new Date().toISOString() }, { merge: true });
   } catch (e) {
     throw new Error(explain(e));
   }

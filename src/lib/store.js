@@ -270,3 +270,50 @@ export async function uploadServiceNowCsv(projectId, apiId, file) {
   await gh.writeJson(path, data, sha, `Upload ServiceNow list for ${projectId}`);
   return data;
 }
+
+// ---- data encryption (encrypt-data.yml in report-os-data) ----
+
+const ENCRYPT_WORKFLOW = 'encrypt-data.yml';
+export const DATA_KEY_SECRET = 'RPT_DATA_KEY';
+export const encryptionOn = () => (useMemory() ? memoryEncryption.on : gh.hasDataKey());
+export const dataKeyForRecovery = () => (useMemory() ? 'demo-key-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=' : gh.getDataKey());
+const memoryEncryption = { on: false, status: null };
+
+/** Last result of encrypt-data.yml (files encrypted / still plain), or null. */
+export async function loadEncryptionStatus() {
+  if (useMemory()) return memoryEncryption.status;
+  try { return (await gh.readJson('status/encryption.json')).data; } catch (e) { if (e.status === 404) return null; throw e; }
+}
+
+/** Runs encrypt-data.yml: mode 'encrypt' (encrypt every plain file) or 'check'. Resolves with status/encryption.json. */
+export async function runEncryption(mode, onStatus = () => {}) {
+  const requestId = Math.random().toString(36).slice(2, 10);
+  onStatus('dispatching');
+  if (useMemory()) {
+    await sleep(800); onStatus('in_progress'); await sleep(1000);
+    memoryEncryption.status = { requestId, mode, at: new Date().toISOString(), files: 42, encryptedNow: mode === 'encrypt' ? 42 : 0, alreadyEncrypted: mode === 'encrypt' ? 0 : 42, plain: 0, unreadable: [] };
+    return memoryEncryption.status;
+  }
+  await gh.dispatchWorkflow(ENCRYPT_WORKFLOW, { request_id: requestId, mode });
+  return waitForResult({ workflow: ENCRYPT_WORKFLOW, path: 'status/encryption.json', requestId, onStatus, label: 'encryption', timeoutMs: 15 * 60 * 1000 });
+}
+
+/**
+ * Switches encryption on: new random key → Actions secret RPT_DATA_KEY (for the jobs) → Firestore vault (for every
+ * device) → this browser; then encrypts every existing file. Rolls the secret back if the vault cannot be written.
+ */
+export async function enableEncryption(email, saveVaultDataKey, onStatus = () => {}) {
+  if (useMemory()) { memoryEncryption.on = true; return runEncryption('encrypt', onStatus); }
+  if (gh.hasDataKey()) throw new Error('Encryption is already on.');
+  const key = gh.newDataKey();
+  onStatus('key');
+  await gh.putSecret(DATA_KEY_SECRET, key);
+  try {
+    await saveVaultDataKey(key, email);
+  } catch (e) {
+    await gh.deleteSecret(DATA_KEY_SECRET).catch(() => {});
+    throw e;
+  }
+  await gh.setDataKey(key);
+  return runEncryption('encrypt', onStatus);
+}
