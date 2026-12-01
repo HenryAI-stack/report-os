@@ -137,7 +137,7 @@ export const CONNECTORS = [
   },
   {
     id: 'servicenow-report', name: 'ServiceNow Major Incidents (emailed report)', category: 'ops',
-    blurb: 'No API needed: a scheduled ServiceNow report emails the Major Incident list as CSV to your Gmail — or upload an export.',
+    blurb: 'No API needed: a scheduled ServiceNow report emails the Major Incident list as CSV to the reportOS Gmail mailbox — or upload an export.',
     baseUrl: 'imaps://imap.gmail.com', fixedBaseUrl: true, auth: ['none'],
     settings: [
       { key: 'subject', label: 'Email subject of the scheduled report', placeholder: 'reportOS Major Incidents', help: 'The subject you give the scheduled report in ServiceNow. Leave empty to work with uploaded CSV files only.' },

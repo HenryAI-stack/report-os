@@ -18,7 +18,7 @@ const STEPS = [
   { n: 5, label: 'Report', text: 'Email delivery' },
 ];
 
-export default function ProjectDetail({ project, secrets, api }) {
+export default function ProjectDetail({ project, secrets, api, user }) {
   const [editing, setEditing] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [apiModal, setApiModal] = useState(null); // null | 'new' | apiEntry
@@ -128,7 +128,7 @@ export default function ProjectDetail({ project, secrets, api }) {
 
       <KpiSection project={project} api={api} />
 
-      <ReportSection project={project} secrets={secrets} api={api} onEditProject={() => setEditing(true)} />
+      <ReportSection project={project} secrets={secrets} api={api} user={user} onEditProject={() => setEditing(true)} />
 
       {editing && (
         <ProjectModal

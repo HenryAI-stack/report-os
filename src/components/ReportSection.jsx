@@ -12,7 +12,7 @@ const RUN_TEXT = { dispatching: 'Starting…', queued: 'Waiting for GitHub Actio
 const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const fmtWhen = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
-function SenderModal({ config, hasPassword, onClose, onSave }) {
+function SenderModal({ config, hasPassword, userEmail, onClose, onSave }) {
   const [from, setFrom] = useState(config?.from || '');
   const [name, setName] = useState(config?.name || 'reportOS');
   const [password, setPassword] = useState('');
@@ -22,14 +22,15 @@ function SenderModal({ config, hasPassword, onClose, onSave }) {
     const pw = password.replace(/\s+/g, '');
     if (!emailOk(from.trim()) || !/@(gmail|googlemail)\.com$/i.test(from.trim())) return setErr('Enter the Gmail address the reports are sent from.');
     if (!pw && !hasPassword) return setErr('Enter the app password.');
+    if (!pw && config?.from && from.trim().toLowerCase() !== config.from.toLowerCase()) return setErr(`A new address needs its own app password — create one in the ${from.trim()} Google account.`);
     if (pw && !/^[a-z]{16}$/i.test(pw)) return setErr('A Google app password has 16 letters (spaces don’t matter).');
     setBusy(true); setErr('');
-    try { await onSave({ provider: 'gmail', from: from.trim(), name: name.trim() || 'reportOS' }, pw); } catch (e) { setErr(e.message); setBusy(false); }
+    try { await onSave({ provider: 'gmail', from: from.trim(), name: name.trim() || 'reportOS', testTo: config?.testTo || userEmail || from.trim() }, pw); } catch (e) { setErr(e.message); setBusy(false); }
   };
   return (
     <Modal
       title="Email sender"
-      subtitle="Reports are sent through your Gmail account — free, up to 500 emails a day."
+      subtitle="Reports are sent from this Gmail account, and emailed ServiceNow reports are read from it — free, up to 500 emails a day."
       onClose={onClose}
       footer={<><button className="btn ghost" onClick={onClose}>Cancel</button><button className="btn primary" disabled={busy} onClick={save}>{busy ? 'Saving…' : 'Save sender'}</button></>}
     >
@@ -39,7 +40,7 @@ function SenderModal({ config, hasPassword, onClose, onSave }) {
         <Field
           label="App password"
           full
-          hint={hasPassword ? 'Stored. Leave empty to keep it, or paste a new one.' : 'Stored encrypted as a GitHub Actions secret — never in the project files.'}
+          hint={hasPassword ? 'Stored. Leave empty to keep it (same address only), or paste a new one.' : 'Stored encrypted as a GitHub Actions secret — never in the project files.'}
         >
           <input className="input mono" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder={hasPassword ? '•••• •••• •••• ••••' : 'abcd efgh ijkl mnop'} />
         </Field>
@@ -48,7 +49,7 @@ function SenderModal({ config, hasPassword, onClose, onSave }) {
         <strong>How to get an app password</strong>
         <ol>
           <li>Your Google account needs 2-Step Verification (Google account → Security).</li>
-          <li>Open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">myaccount.google.com/apppasswords</a>, enter a name such as “reportOS” and press Create.</li>
+          <li>Signed in to <em>that</em> Gmail account, open <a href="https://myaccount.google.com/apppasswords" target="_blank" rel="noreferrer">myaccount.google.com/apppasswords</a>, enter a name such as “reportOS” and press Create.</li>
           <li>Copy the 16-letter password shown and paste it here. Google shows it only once.</li>
         </ol>
       </div>
@@ -69,7 +70,7 @@ function Result({ r, test }) {
   );
 }
 
-export default function ReportSection({ project, secrets, api, onEditProject }) {
+export default function ReportSection({ project, secrets, api, user, onEditProject }) {
   const [config, setConfig] = useState(undefined);
   const [status, setStatus] = useState({ last: null, lastTest: null });
   const [modal, setModal] = useState(false);
@@ -111,7 +112,7 @@ export default function ReportSection({ project, secrets, api, onEditProject }) 
       <div className="section-head">
         <h2>Email report</h2>
         <div className="actions">
-          <button className="btn ghost" disabled={!ready || !!running || !project.kpis?.length} onClick={() => send('test')}>Send test to me</button>
+          <button className="btn ghost" disabled={!ready || !!running || !project.kpis?.length} onClick={() => send('test')} title={`Sends the report only to ${config?.testTo || user?.email || config?.from || 'you'}`}>Send test to me</button>
           <button className="btn" disabled={!ready || !!running || !recipients.length || !project.kpis?.length} onClick={() => setConfirm(true)}>Send now</button>
         </div>
       </div>
@@ -163,6 +164,7 @@ export default function ReportSection({ project, secrets, api, onEditProject }) 
         <SenderModal
           config={config}
           hasPassword={hasPassword}
+          userEmail={user?.email}
           onClose={() => setModal(false)}
           onSave={async (c, pw) => {
             if (pw) await api.setSecret(MAIL_SECRET, pw);

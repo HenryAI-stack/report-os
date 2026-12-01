@@ -185,7 +185,7 @@ function Workspace({ user, onResetToken }) {
         </div>
         <main className="main">
           {route.view === 'project' && current ? (
-            <ProjectDetail project={current} secrets={secrets} api={api} />
+            <ProjectDetail project={current} secrets={secrets} api={api} user={user} />
           ) : route.view === 'project' && sync.state === 'loading' ? (
             <div className="splash inline"><span className="spinner" /></div>
           ) : route.view === 'connectors' ? (

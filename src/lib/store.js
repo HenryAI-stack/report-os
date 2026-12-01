@@ -237,7 +237,7 @@ export async function runReport(project, mode, onStatus = () => {}) {
   onStatus('dispatching');
   if (useMemory()) {
     await sleep(600); onStatus('queued'); await sleep(900); onStatus('in_progress'); await sleep(1200);
-    const result = { requestId, projectId: project.id, test: mode === 'test', at: new Date().toISOString(), period: 'Week 48 · 23 Nov–29 Nov 2026', ok: true, to: mode === 'test' ? [memoryMail.config?.from] : project.recipients, charts: (project.kpis || []).length };
+    const result = { requestId, projectId: project.id, test: mode === 'test', at: new Date().toISOString(), period: 'Week 48 · 23 Nov–29 Nov 2026', ok: true, to: mode === 'test' ? [memoryMail.config?.testTo || memoryMail.config?.from] : project.recipients, charts: (project.kpis || []).length };
     memoryMail.results.set(`${project.id}:${mode}`, result);
     return result;
   }
