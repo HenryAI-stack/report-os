@@ -105,9 +105,9 @@ export default function ProjectDetail({ project, secrets, api, user }) {
                   </div>
                   <div className="row-actions">
                     {a.type === 'servicenow-report' && (
-                      <label className="btn ghost sm" title="Upload a CSV export of the Major Incident list (Export → CSV in ServiceNow)">
-                        Upload CSV
-                        <input type="file" accept=".csv,text/csv" hidden onChange={async (e) => {
+                      <label className="btn ghost sm" title="Upload an export of the Major Incident list (Export → CSV or Excel in ServiceNow)">
+                        Upload export
+                        <input type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={async (e) => {
                           const file = e.target.files?.[0]; e.target.value = '';
                           if (!file) return;
                           try { await uploadServiceNowCsv(project.id, a.id, file); api.toast(`Uploaded ${file.name} — checking it now`); setTesting(a); }

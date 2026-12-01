@@ -247,12 +247,22 @@ export async function runReport(project, mode, onStatus = () => {}) {
 
 // ---- ServiceNow Major Incident list uploaded by hand (CSV export) ----
 
-/** Stores a CSV export for a "ServiceNow Major Incidents (emailed report)" connection; the KPI job uses the newer of email and upload. */
+/** Stores a CSV or Excel (.xlsx) export for a "ServiceNow Major Incidents" connection; the KPI job uses the newer of email and upload. */
 export async function uploadServiceNowCsv(projectId, apiId, file) {
-  if (file.size > 900 * 1024) throw new Error('The file is larger than 900 KB — filter the list to Major Incidents of the last 13 months.');
-  const csv = await file.text();
-  if (!csv.trim().includes(',') && !csv.includes(';')) throw new Error('This does not look like a CSV file. In ServiceNow use Export → CSV.');
-  const data = { at: new Date().toISOString(), filename: file.name, csv };
+  const isXlsx = /\.xlsx$/i.test(file.name);
+  if (!isXlsx && !/\.csv$/i.test(file.name)) throw new Error('Choose a CSV or Excel (.xlsx) export from ServiceNow.');
+  if (file.size > (isXlsx ? 650 : 900) * 1024) throw new Error('The file is too large — filter the list to Major Incidents of the last 13 months.');
+  let data;
+  if (isXlsx) {
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    data = { at: new Date().toISOString(), filename: file.name, xlsx: btoa(bin) };
+  } else {
+    const csv = await file.text();
+    if (!csv.includes(',') && !csv.includes(';')) throw new Error('This does not look like a CSV file. In ServiceNow use Export → CSV or Excel.');
+    data = { at: new Date().toISOString(), filename: file.name, csv };
+  }
   if (useMemory()) return data;
   const path = `inbox/servicenow/${projectId}-${apiId}/upload.json`;
   let sha;

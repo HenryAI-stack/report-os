@@ -137,10 +137,10 @@ export const CONNECTORS = [
   },
   {
     id: 'servicenow-report', name: 'ServiceNow Major Incidents (emailed report)', category: 'ops',
-    blurb: 'No API needed: a scheduled ServiceNow report emails the Major Incident list as CSV to the reportOS Gmail mailbox — or upload an export.',
+    blurb: 'No API needed: a scheduled ServiceNow report emails the Major Incident list (CSV or Excel) to the reportOS Gmail mailbox — or upload an export.',
     baseUrl: 'imaps://imap.gmail.com', fixedBaseUrl: true, auth: ['none'],
     settings: [
-      { key: 'subject', label: 'Email subject of the scheduled report', placeholder: 'reportOS Major Incidents', help: 'The subject you give the scheduled report in ServiceNow. Leave empty to work with uploaded CSV files only.' },
+      { key: 'subject', label: 'Email subject of the scheduled report', placeholder: 'reportOS Major Incidents', help: 'The subject you give the scheduled report in ServiceNow. Leave empty to work with uploaded exports only.' },
       { key: 'fromFilter', label: 'Sender address (optional)', placeholder: 'yourcompany@service-now.com', help: 'Only accept report emails from this address.' },
       { key: 'maxAgeDays', label: 'Ignore emails older than (days)', placeholder: '14', default: '14' },
       { key: 'timeZone', label: 'Time zone of the dates in the export', placeholder: 'Europe/Vienna', default: 'Europe/Vienna', help: 'Your time zone in your ServiceNow profile (dates are exported in it).' },
