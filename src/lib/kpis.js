@@ -181,11 +181,11 @@ KPI_TEMPLATES['servicenow-report'] = [
     ],
   },
   {
-    id: 'sn-mi-decision', name: 'Candidate decision time',
-    description: 'How fast the 24/7 team decides on a Major Incident candidate: time from proposal to promote or reject, plus candidates still waiting.',
+    id: 'sn-mi-decision', name: 'Time in Proposed status',
+    description: 'How long incidents stay in the Major Incident state “Proposed” (from proposal until promoted or rejected), plus candidates still in Proposed.',
     charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
     options: [
-      { key: 'targetMinutes', label: 'Green when the median decision takes at most (minutes)', type: 'number', default: 15, min: 0, max: 10000 },
+      { key: 'targetMinutes', label: 'Green when the median time in Proposed is at most (minutes)', type: 'number', default: 15, min: 0, max: 10000 },
       { key: 'warnMinutes', label: 'Amber up to (minutes)', type: 'number', default: 30, min: 0, max: 10000, help: 'Above this is red.' },
       ...viewFields,
     ],
