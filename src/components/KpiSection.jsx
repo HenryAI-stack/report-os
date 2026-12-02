@@ -246,7 +246,7 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
   return (
     <article className={`card kpi-card kpi-tile status-${result?.status || 'none'} ${dim ? 'is-dim' : ''}`}>
       {grip}
-      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}${conn ? ` (${conn.name})` : ''}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${st ? `, ${st.label}` : ''}. Show details`}>
+      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}${conn ? ` (${conn.name})` : ''}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${h?.secondary ? `, ${fmtValue(h.secondary)} ${h.secondary.label}` : ''}${st ? `, ${st.label}` : ''}. Show details`}>
         <span className="kpi-tile-top">
           <span className="kpi-tile-name"><ConnLogo conn={conn} />{kpi.name}</span>
           <span className="kpi-chevron" aria-hidden="true">▾</span>
@@ -262,6 +262,7 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               <span className="kpi-unit">{fmtUnit(h).trim()}</span>
             </span>
             <span className="kpi-tile-sub">{raw?.views && (!h?.label || /this (week|month)/.test(h.label)) ? (view === 'week' ? 'this week' : 'this month') : h?.label}</span>
+            {h?.secondary && <span className="kpi-tile-second"><strong>{fmtValue(h.secondary)}</strong> {h.secondary.label}</span>}
             <span className="kpi-tile-meta">
               <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>
               <DeltaBadge d={h?.delta} compact />
