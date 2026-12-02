@@ -197,6 +197,16 @@ KPI_TEMPLATES['servicenow-report'] = [
     ],
   },
   {
+    id: 'sn-mi-propose', name: 'Time to propose',
+    description: 'How long it takes from ticket creation (“Created”) until the incident is proposed as a Major Incident candidate (“Proposed”) — promoted and rejected candidates alike.',
+    charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
+    options: [
+      { key: 'targetMinutes', label: 'Green when the median time to propose is at most (minutes)', type: 'number', default: 30, min: 0, max: 10000 },
+      { key: 'warnMinutes', label: 'Amber up to (minutes)', type: 'number', default: 60, min: 0, max: 10000, help: 'Above this is red.' },
+      ...viewFields,
+    ],
+  },
+  {
     id: 'sn-mi-triage', name: 'Time to declare',
     description: 'How quickly it is decided whether an incident is a Major Incident: proposal → promotion, and ticket opened → declared.',
     charts: [{ id: 'line', label: 'Line chart' }, { id: 'table', label: 'Table only' }],
