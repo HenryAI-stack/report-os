@@ -297,7 +297,7 @@ export function StackedBarChart({ chart }) {
                   const active = hover?.item === it && hover?.key === k.key;
                   const props = {
                     fill: k.color, className: `viz-seg ${active ? 'is-active' : ''}`, tabIndex: 0,
-                    'aria-label': `${it.label}: ${v} ${k.label.toLowerCase()} days`,
+                    'aria-label': `${it.label}: ${v} ${chart.unit || 'days'} ${k.label}`,
                     onPointerEnter: () => setHover({ item: it, key: k.key, x: x1, y: r.y }),
                     onPointerLeave: () => setHover(null),
                     onFocus: () => setHover({ item: it, key: k.key, x: x1, y: r.y }),
@@ -307,18 +307,18 @@ export function StackedBarChart({ chart }) {
                     ? <path key={k.key} d={endPath(x0, Math.max(x0 + 1, x1), y0, BAR)} {...props} />
                     : <rect key={k.key} x={x0} y={y0} width={Math.max(1, x1 - x0)} height={BAR} {...props} />;
                 })}
-                <text x={x(it.total) + 6} y={r.y + ROW / 2} className="viz-row-value" dominantBaseline="middle">{it.total}</text>
+                <text x={x(it.total) + 6} y={r.y + ROW / 2} className="viz-row-value" dominantBaseline="middle">{it.valueLabel ?? it.total}</text>
               </g>
             );
           })}
         </svg>
         {hover && (
           <Tooltip x={hover.x} y={hover.y} width={width}>
-            <div className="viz-tip-title">{hover.item.label} · {hover.item.group}</div>
-            {keys.map((k) => (
+            <div className="viz-tip-title">{hover.item.title || hover.item.label}{hover.item.group ? ` · ${hover.item.group}` : ''}</div>
+            {keys.filter((k) => !chart.hideZero || hover.item.values[k.key]).map((k) => (
               <div key={k.key} className={`viz-tip-row ${k.key === hover.key ? 'is-current' : ''}`}>
                 <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={k.color} /></svg>
-                <strong>{hover.item.values[k.key]} days</strong><span>{k.label}</span>
+                <strong>{hover.item.values[k.key]} {chart.unit || 'days'}</strong><span>{k.label}</span>
               </div>
             ))}
           </Tooltip>

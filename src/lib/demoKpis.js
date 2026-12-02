@@ -200,6 +200,11 @@ snDemo['sn-mi-decision'] = () => ({ status: 'bad', headline: { value: 32, unit: 
   chart: { kind: 'line', unit: 'min', categories: MONTHS6, series: [{ name: 'All decisions (median)', values: [null, null, 32, 25, 32, 68], emphasis: true, color: 'viz-ink' }, { name: 'Promoted (median)', values: [null, null, 32, 25, 32, 68], color: 'sev-error' }], reference: [{ value: 15, label: 'Target 15 min', kind: 'target' }], yMin: 0, yMax: 80 },
   table: { columns: ['Month', 'Median'], rows: [['Nov 26', '32 min']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' });
 
+snDemo['sn-mi-overview'] = () => ({ status: 'info', headline: { value: 14, unit: 'incidents', label: 'Major Incidents in November 2026', delta: { value: 7, previous: 7, unit: '', better: 'down', label: 'vs October 2026' } },
+  facts: [{ label: 'P2', value: 12 }, { label: 'P3', value: 2 }, { label: 'Median time to resolve', value: '6.4 h' }, { label: 'Longest', value: '2.1 days (INC1703370 · Networking)' }, { label: 'Most affected service', value: 'Networking (5)' }, { label: 'Candidates proposed / rejected', value: '30 / 12' }],
+  chart: { kind: 'stacked', unit: 'h', hideZero: true, keys: PK, title: 'Every Major Incident in November 2026 — hours from opened to resolved', items: [['INC1701811 · Networking', 0, 3.2, 0], ['INC1702260 · SAP', 0, 6.4, 0], ['INC1703370 · Networking', 0, 36, 0], ['INC1706655 · Email', 0, 1.9, 0], ['INC1710687 · Networking', 0, 1.7, 0]].map(([label, a, b, c]) => ({ label, group: '', values: { P1: a, P2: b, P3: c }, total: a + b + c, valueLabel: `${a + b + c} h` })) },
+  table: { columns: ['Number', 'Priority', 'Service', 'Time to resolve'], rows: [['INC1701811', 'P2', 'Networking', '3.2 h']] }, notes: ['Demo data.'], period: 'November 2026' });
+
 const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {
