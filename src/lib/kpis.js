@@ -31,7 +31,7 @@ export const KPI_TEMPLATES = {
       options: [
         centersField,
         { key: 'target', label: 'Green at or above (%)', type: 'number', default: 100, min: 0, max: 100 },
-        { key: 'warn', label: 'Amber at or above (%)', type: 'number', default: 95, min: 0, max: 100, help: 'Below this is red. Status uses the lowest week.' },
+        { key: 'warn', label: 'Amber at or above (%)', type: 'number', default: 95, min: 0, max: 100, help: 'Below this is red. Status uses the current week (or month).' },
         ...viewFields,
       ],
     },
