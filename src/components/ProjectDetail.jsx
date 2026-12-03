@@ -54,22 +54,24 @@ export default function ProjectDetail({ project, secrets, api, user }) {
         </div>
       </section>
 
-      <dl className="meta">
-        <div><dt>Owner</dt><dd>{project.owner || '—'}</dd></div>
-        <div><dt>Schedule</dt><dd>{SCHEDULE[project.schedule] || '—'}</dd></div>
-        <div><dt>Recipients</dt><dd>{project.recipients?.join(', ') || '—'}</dd></div>
-        <div><dt>Created</dt><dd>{fmtDate(project.createdAt)}</dd></div>
-        <div><dt>File</dt><dd className="mono small">projects/{project.id}.json</dd></div>
-      </dl>
+      <CollapsibleSection projectId={project.id} id="general" title="General">
+        <dl className="meta">
+          <div><dt>Owner</dt><dd>{project.owner || '—'}</dd></div>
+          <div><dt>Schedule</dt><dd>{SCHEDULE[project.schedule] || '—'}</dd></div>
+          <div><dt>Recipients</dt><dd>{project.recipients?.join(', ') || '—'}</dd></div>
+          <div><dt>Created</dt><dd>{fmtDate(project.createdAt)}</dd></div>
+          <div><dt>File</dt><dd className="mono small">projects/{project.id}.json</dd></div>
+        </dl>
 
-      <ol className="stepper">
-        {STEPS.map((s) => (
-          <li key={s.n} className={s.n < phase + 1 ? 'done' : s.n === phase + 1 ? 'current' : ''}>
-            <span className="step-n">{s.n < phase + 1 ? '✓' : s.n}</span>
-            <span><strong>{s.label}</strong><span className="muted small">{s.text}</span></span>
-          </li>
-        ))}
-      </ol>
+        <ol className="stepper">
+          {STEPS.map((s) => (
+            <li key={s.n} className={s.n < phase + 1 ? 'done' : s.n === phase + 1 ? 'current' : ''}>
+              <span className="step-n">{s.n < phase + 1 ? '✓' : s.n}</span>
+              <span><strong>{s.label}</strong><span className="muted small">{s.text}</span></span>
+            </li>
+          ))}
+        </ol>
+      </CollapsibleSection>
 
       <CollapsibleSection
         projectId={project.id}

@@ -592,6 +592,8 @@ select.input { cursor: pointer; }
 .section-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .section-toggle .count { margin-left: 0; }
 .section.collapsible .section-head { min-height: 38px; }
+.section .meta { margin-bottom: 12px; }
+.section .stepper { margin-bottom: 0; }
 .section-chevron { display: inline-block; width: 12px; text-align: center; color: var(--text-3); font-size: 12px; transition: transform 0.15s; }
 .section.is-collapsed { margin-bottom: 16px; }
 .section.is-collapsed .section-head { margin-bottom: 0; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
