@@ -175,7 +175,7 @@ const pcols = (rows) => rows.map(([label, a, b, c]) => ({ label, values: { P1: a
 const snDemo = {
   'sn-mi-count': () => ({ status: 'info', headline: { value: 10, unit: 'incidents', label: 'major incidents this month', secondary: { value: 10, label: 'proposed' }, delta: { value: 4, previous: 6, unit: '', better: 'down', label: 'vs previous month' } },
     facts: [{ label: 'P1 this month', value: 3 }, { label: 'P2 this month', value: 5 }, { label: 'Proposed as candidates this month', value: 10 }, { label: 'Candidates rejected this month', value: 1 }],
-    chart: { kind: 'columns', unit: 'incidents', keys: PK, title: 'Major Incidents per month, by priority', items: pcols([['Jun 26', 4, 7, 1], ['Jul 26', 5, 8, 0], ['Aug 26', 3, 9, 2], ['Sep 26', 4, 8, 0], ['Oct 26', 4, 2, 0], ['Nov 26', 3, 5, 2]]) },
+    chart: { kind: 'columns', unit: 'incidents', keys: PK, beside: { label: 'Proposed as candidates', color: 'viz-1' }, title: 'Major Incidents per month, by priority, with candidates proposed', items: pcols([['Jun 26', 4, 7, 1], ['Jul 26', 5, 8, 0], ['Aug 26', 3, 9, 2], ['Sep 26', 4, 8, 0], ['Oct 26', 4, 2, 0], ['Nov 26', 3, 5, 2]]).map((it, i) => ({ ...it, beside: [15, 17, 16, 14, 9, 10][i] })) },
     table: { columns: ['Month', 'Total'], rows: [['Nov 26', 10]] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' }),
   'sn-mi-open': () => ({ status: 'warn', headline: { value: 2, unit: 'open', label: 'open Major Incidents now', delta: { value: 1, previous: 1, unit: '', better: 'down', label: 'vs end of previous month' } },
     facts: [{ label: 'P1 open', value: 1 }, { label: 'Open longer than 24 h', value: 0 }, { label: 'Longest open', value: 'INC0000100 — 5.2 h' }],

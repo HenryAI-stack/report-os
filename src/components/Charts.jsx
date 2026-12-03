@@ -329,6 +329,8 @@ export function StackedBarChart({ chart }) {
 }
 
 // ---------- stacked columns (monthly absence trend) ----------
+// Optional chart.beside = { label, color }: a second, half-width bar right of each column (items[].beside),
+// e.g. Major Incident candidates proposed next to the Major Incidents declared.
 export function ColumnChart({ chart }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null);
@@ -338,13 +340,16 @@ export function ColumnChart({ chart }) {
   const iw = width - m.l - m.r;
   const ih = H - m.t - m.b;
   const slot = iw / Math.max(1, n);
-  const bw = Math.min(24, slot * 0.55);
-  const maxTotal = Math.max(1, ...chart.items.map((i) => i.total));
+  const beside = chart.beside ? { ...chart.beside, color: `var(--${chart.beside.color || 'viz-1'})` } : null;
+  const bw = beside ? Math.min(24, (slot * 0.62) / 1.5) : Math.min(24, slot * 0.55);
+  const sw = bw / 2;
+  const maxTotal = Math.max(1, ...chart.items.map((i) => Math.max(i.total, beside ? i.beside || 0 : 0)));
   const ticks = niceTicks(0, maxTotal, 4);
   const yMax = Math.max(maxTotal, ticks[ticks.length - 1]);
   const y = (v) => m.t + ih - (v / yMax) * ih;
   const keys = chart.keys.map((k) => ({ ...k, color: k.color ? `var(--${k.color})` : ABSENCE_COLOR[k.key] || 'var(--viz-4)' }));
   const GAP = 2;
+  const legend = [...keys.map((k) => ({ name: k.label, color: k.color })), ...(beside ? [{ name: beside.label, color: beside.color }] : [])];
   // top segment: square at the baseline side, 4px rounded data-end on top
   const topPath = (x0, w, yTop, yBot) => {
     const r = Math.min(4, w / 2, (yBot - yTop) / 2);
@@ -353,9 +358,9 @@ export function ColumnChart({ chart }) {
 
   return (
     <div className="viz">
-      <Legend items={keys.map((k) => ({ name: k.label, color: k.color }))} kind="rect" />
+      <Legend items={legend} kind="rect" />
       <div className="viz-plot" ref={ref}>
-        <svg width={width} height={H} role="img" aria-label={`Stacked columns per month: ${keys.map((k) => k.label).join(', ')}`}>
+        <svg width={width} height={H} role="img" aria-label={`Stacked columns per month: ${legend.map((k) => k.name).join(', ')}`}>
           {ticks.map((t) => (
             <g key={t}>
               <line x1={m.l} x2={m.l + iw} y1={y(t)} y2={y(t)} className={t === 0 ? 'viz-baseline' : 'viz-grid'} />
@@ -363,14 +368,17 @@ export function ColumnChart({ chart }) {
             </g>
           ))}
           {chart.items.map((it, i) => {
-            const cx = m.l + slot * i + slot / 2;
-            const x0 = cx - bw / 2;
+            const sc = m.l + slot * i + slot / 2;
+            // with a beside bar the pair (column + gap + half-width bar) is centred in the slot
+            const x0 = beside ? sc - (bw + GAP + sw) / 2 : sc - bw / 2;
+            const cx = x0 + bw / 2;
+            const sv = beside ? it.beside || 0 : 0;
             const segs = keys.filter((k) => it.values[k.key] > 0);
             let acc = 0;
             const active = hover === i;
             return (
               <g key={it.label} className={`viz-col ${active ? 'is-active' : ''}`} tabIndex={0}
-                aria-label={`${it.label}: ${keys.map((k) => `${it.values[k.key]} ${k.label.toLowerCase()}`).join(', ')} ${chart.unit || ''}`}
+                aria-label={`${it.label}: ${keys.map((k) => `${it.values[k.key]} ${k.label.toLowerCase()}`).join(', ')} ${chart.unit || ''}${beside ? `; ${sv} ${beside.label.toLowerCase()}` : ''}`}
                 onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)}>
                 <rect x={m.l + slot * i} y={m.t} width={slot} height={ih} className="viz-row-hit" />
                 {segs.map((k, si) => {
@@ -382,8 +390,9 @@ export function ColumnChart({ chart }) {
                     ? <path key={k.key} d={topPath(x0, bw, Math.min(yTop, yBot - 1), yBot)} fill={k.color} />
                     : <rect key={k.key} x={x0} y={yTop} width={bw} height={Math.max(1, yBot - yTop)} fill={k.color} />;
                 })}
+                {sv > 0 && <path d={topPath(x0 + bw + GAP, sw, Math.min(y(sv), y(0) - 1), y(0))} fill={beside.color} />}
                 {it.total > 0 && <text x={cx} y={y(it.total) - 6} className="viz-row-value" textAnchor="middle">{it.total}</text>}
-                <text x={cx} y={H - 9} className="viz-tick" textAnchor="middle">{it.label}</text>
+                <text x={sc} y={H - 9} className="viz-tick" textAnchor="middle">{it.label}</text>
               </g>
             );
           })}
@@ -397,6 +406,12 @@ export function ColumnChart({ chart }) {
                 <strong>{chart.items[hover].values[k.key]} {chart.unit || ''}</strong><span>{k.label}</span>
               </div>
             ))}
+            {beside && (
+              <div className="viz-tip-row">
+                <svg width="10" height="10" aria-hidden="true"><rect x="2.5" width="5" height="10" rx="1.5" fill={beside.color} /></svg>
+                <strong>{chart.items[hover].beside || 0}</strong><span>{beside.label}</span>
+              </div>
+            )}
           </Tooltip>
         )}
       </div>
