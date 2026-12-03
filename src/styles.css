@@ -586,6 +586,17 @@ select.input { cursor: pointer; }
 .report-logo { display: inline-block; width: 18px; height: 18px; padding: 2px; margin: 0 8px 8px 0; background: #fff; border-radius: 5px; box-sizing: border-box; box-shadow: 0 0 0 1px #e5e7eb; }
 .report-logo img { width: 14px; height: 14px; display: block; }
 
+/* ---------- collapsible sections (project page) ---------- */
+.section-toggle { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 8px; border-radius: 6px; }
+.section-toggle:hover { color: var(--accent-2); }
+.section-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.section-toggle .count { margin-left: 0; }
+.section.collapsible .section-head { min-height: 38px; }
+.section-chevron { display: inline-block; width: 12px; text-align: center; color: var(--text-3); font-size: 12px; transition: transform 0.15s; }
+.section.is-collapsed { margin-bottom: 16px; }
+.section.is-collapsed .section-head { margin-bottom: 0; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+.section.is-collapsed .section-chevron { transform: rotate(-90deg); }
+
 /* ---------- email report section ---------- */
 .report-card { padding: 4px 20px 16px; }
 .report-rows { margin: 0; }

@@ -84,6 +84,44 @@ export function Confirm({ title, text, confirmLabel = 'Delete', onConfirm, onClo
   );
 }
 
+// Collapsible block on the project page. Which blocks are collapsed is remembered per project in this browser.
+const COLLAPSED_KEY = (projectId) => `report-os:sections-collapsed:${projectId}`;
+function readCollapsed(projectId) {
+  try { return JSON.parse(localStorage.getItem(COLLAPSED_KEY(projectId)) || '[]'); } catch { return []; }
+}
+function writeCollapsed(projectId, id, collapsed) {
+  try {
+    const rest = readCollapsed(projectId).filter((x) => x !== id);
+    localStorage.setItem(COLLAPSED_KEY(projectId), JSON.stringify(collapsed ? [...rest, id] : rest));
+  } catch { /* storage unavailable */ }
+}
+
+export function CollapsibleSection({ projectId, id, title, count, actions, children }) {
+  const [collapsed, setCollapsed] = useState(() => readCollapsed(projectId).includes(id));
+  useEffect(() => { setCollapsed(readCollapsed(projectId).includes(id)); }, [projectId, id]);
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    writeCollapsed(projectId, id, next);
+  };
+  const bodyId = `section-body-${id}`;
+  return (
+    <section className={`section collapsible ${collapsed ? 'is-collapsed' : ''}`}>
+      <div className="section-head">
+        <h2>
+          <button type="button" className="section-toggle" aria-expanded={!collapsed} aria-controls={bodyId} onClick={toggle}>
+            <span className="section-chevron" aria-hidden="true">▾</span>
+            {title}
+            {count != null && <span className="count">{count}</span>}
+          </button>
+        </h2>
+        {!collapsed && actions && <div className="actions">{actions}</div>}
+      </div>
+      <div id={bodyId} hidden={collapsed}>{!collapsed && children}</div>
+    </section>
+  );
+}
+
 export const STATUS = {
   draft: { label: 'Draft', cls: 'neutral' },
   active: { label: 'Active', cls: 'good' },

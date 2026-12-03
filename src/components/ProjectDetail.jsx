@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { AUTH_TYPES, connectorById, secretNamesOf } from '../lib/catalog.js';
-import { Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
+import { CollapsibleSection, Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
 import ProjectModal from './ProjectModal.jsx';
 import ApiModal from './ApiModal.jsx';
 import { LastTest, TestModal } from './ConnectionTest.jsx';
@@ -71,11 +71,13 @@ export default function ProjectDetail({ project, secrets, api, user }) {
         ))}
       </ol>
 
-      <section className="section">
-        <div className="section-head">
-          <h2>API connections <span className="count">{project.apis.length}</span></h2>
-          <button className="btn primary" onClick={() => setApiModal('new')}>+ Add API</button>
-        </div>
+      <CollapsibleSection
+        projectId={project.id}
+        id="apis"
+        title="API connections"
+        count={project.apis.length}
+        actions={<button className="btn primary" onClick={() => setApiModal('new')}>+ Add API</button>}
+      >
         {!project.apis.length ? (
           <div className="empty small-empty">
             <p className="muted">No environments connected yet. Add the systems this project should pull KPIs from.</p>
@@ -124,7 +126,7 @@ export default function ProjectDetail({ project, secrets, api, user }) {
             })}
           </div>
         )}
-      </section>
+      </CollapsibleSection>
 
       <KpiSection project={project} api={api} />
 

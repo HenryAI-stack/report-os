@@ -3,7 +3,7 @@ import { loadSnapshot, runCollect } from '../lib/store.js';
 import { STATUS_META, templateById } from '../lib/kpis.js';
 import { logoFor } from '../lib/logos.js';
 import { connectorById } from '../lib/catalog.js';
-import { Confirm } from './ui.jsx';
+import { CollapsibleSection, Confirm } from './ui.jsx';
 import { KpiChart } from './Charts.jsx';
 import {
   DndContext, closestCenter, KeyboardSensor, PointerSensor, TouchSensor, useSensor, useSensors, DragOverlay,
@@ -117,94 +117,99 @@ export default function KpiSection({ project, api }) {
   const running = run && !run.error;
 
   return (
-    <section className="section">
-      <div className="section-head">
-        <h2>KPIs & charts <span className="count">{kpis.length}</span></h2>
-        <div className="actions">
-          {!!kpis.length && (
-            <div className="segmented" role="group" aria-label="Show values per">
-              {[['week', 'Weekly'], ['month', 'Monthly']].map(([v, label]) => (
-                <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => chooseView(v)}>{label}</button>
-              ))}
-            </div>
-          )}
-          {kpis.length > 1 && (
-            open.length < kpis.length
-              ? <button className="btn ghost" onClick={() => setAll(kpis.map((k) => k.id))}>Expand all</button>
-              : <button className="btn ghost" onClick={() => setAll([])}>Collapse all</button>
-          )}
-          {!!kpis.length && (
-            <button className="btn" onClick={() => refresh()} disabled={running} title="Recalculate all KPIs from the live data">
-              {running ? 'Refreshing…' : '↻ Refresh data'}
-            </button>
-          )}
-          <button className="btn primary" onClick={() => setModal('new')}>+ Add KPI</button>
-        </div>
-      </div>
+    <>
+      <CollapsibleSection
+        projectId={project.id}
+        id="kpis"
+        title="KPIs & charts"
+        count={kpis.length}
+        actions={
+          <>
+            {!!kpis.length && (
+              <div className="segmented" role="group" aria-label="Show values per">
+                {[['week', 'Weekly'], ['month', 'Monthly']].map(([v, label]) => (
+                  <button key={v} className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => chooseView(v)}>{label}</button>
+                ))}
+              </div>
+            )}
+            {kpis.length > 1 && (
+              open.length < kpis.length
+                ? <button className="btn ghost" onClick={() => setAll(kpis.map((k) => k.id))}>Expand all</button>
+                : <button className="btn ghost" onClick={() => setAll([])}>Collapse all</button>
+            )}
+            {!!kpis.length && (
+              <button className="btn" onClick={() => refresh()} disabled={running} title="Recalculate all KPIs from the live data">
+                {running ? 'Refreshing…' : '↻ Refresh data'}
+              </button>
+            )}
+            <button className="btn primary" onClick={() => setModal('new')}>+ Add KPI</button>
+          </>
+        }
+      >
+        {snap.data && !running && (
+          <p className="small muted kpi-updated">
+            Calculated {fmtWhen(snap.data.generatedAt)} {snap.data.trigger === 'schedule' ? '(daily run)' : ''} · recalculated daily at 05:17 for active projects
+          </p>
+        )}
+        {running && (
+          <div className="test-box running kpi-run">
+            <span className="spinner sm" /> <span>{RUN_TEXT[run.state] || 'Working…'}</span>
+            <span className="muted small push">usually under a minute</span>
+          </div>
+        )}
+        {run?.error && (
+          <div className="test-box bad kpi-run">
+            <div className="test-head"><span className="test-icon">✕</span><strong>Refresh failed</strong></div>
+            <p className="small">{run.error}</p>
+            {run.runUrl && <a className="small" href={run.runUrl} target="_blank" rel="noreferrer">Open the run on GitHub ↗</a>}
+          </div>
+        )}
 
-      {snap.data && !running && (
-        <p className="small muted kpi-updated">
-          Calculated {fmtWhen(snap.data.generatedAt)} {snap.data.trigger === 'schedule' ? '(daily run)' : ''} · recalculated daily at 05:17 for active projects
-        </p>
-      )}
-      {running && (
-        <div className="test-box running kpi-run">
-          <span className="spinner sm" /> <span>{RUN_TEXT[run.state] || 'Working…'}</span>
-          <span className="muted small push">usually under a minute</span>
-        </div>
-      )}
-      {run?.error && (
-        <div className="test-box bad kpi-run">
-          <div className="test-head"><span className="test-icon">✕</span><strong>Refresh failed</strong></div>
-          <p className="small">{run.error}</p>
-          {run.runUrl && <a className="small" href={run.runUrl} target="_blank" rel="noreferrer">Open the run on GitHub ↗</a>}
-        </div>
-      )}
-
-      {!kpis.length ? (
-        <div className="empty small-empty">
-          <p className="muted">No KPIs yet. Add one to measure something from this project’s connections.</p>
-          <button className="btn" onClick={() => setModal('new')}>Add the first KPI</button>
-        </div>
-      ) : (
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragStart={({ active }) => setDragId(active.id)}
-          onDragCancel={() => setDragId(null)}
-          onDragEnd={onDragEnd}
-          accessibility={{
-            screenReaderInstructions: { draggable: 'To move a KPI, press Space, use the arrow keys, then press Space again to drop it or Escape to cancel.' },
-          }}
-        >
-          <SortableContext items={kpis.map((k) => k.id)} strategy={rectSortingStrategy}>
-            <div className="kpi-list">
-              {kpis.map((k) => (
-                <SortableKpi
-                  key={k.id}
-                  kpi={k}
-                  conn={connOf(k)}
-                  result={results.get(k.id)}
-                  stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
-                  loading={snap.loading}
-                  dim={running}
-                  open={open.includes(k.id)}
-                  view={view}
-                  onToggle={() => toggle(k.id)}
-                  onEdit={() => setModal(k)}
-                  onRemove={() => setRemoving(k)}
-                />
-              ))}
-            </div>
-          </SortableContext>
-          <DragOverlay dropAnimation={{ duration: 160, easing: 'ease-out' }}>
-            {dragId ? (() => {
-              const k = kpis.find((x) => x.id === dragId);
-              return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} conn={connOf(k)} result={results.get(k.id)} view={view} /></div> : null;
-            })() : null}
-          </DragOverlay>
-        </DndContext>
-      )}
+        {!kpis.length ? (
+          <div className="empty small-empty">
+            <p className="muted">No KPIs yet. Add one to measure something from this project’s connections.</p>
+            <button className="btn" onClick={() => setModal('new')}>Add the first KPI</button>
+          </div>
+        ) : (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCenter}
+            onDragStart={({ active }) => setDragId(active.id)}
+            onDragCancel={() => setDragId(null)}
+            onDragEnd={onDragEnd}
+            accessibility={{
+              screenReaderInstructions: { draggable: 'To move a KPI, press Space, use the arrow keys, then press Space again to drop it or Escape to cancel.' },
+            }}
+          >
+            <SortableContext items={kpis.map((k) => k.id)} strategy={rectSortingStrategy}>
+              <div className="kpi-list">
+                {kpis.map((k) => (
+                  <SortableKpi
+                    key={k.id}
+                    kpi={k}
+                    conn={connOf(k)}
+                    result={results.get(k.id)}
+                    stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
+                    loading={snap.loading}
+                    dim={running}
+                    open={open.includes(k.id)}
+                    view={view}
+                    onToggle={() => toggle(k.id)}
+                    onEdit={() => setModal(k)}
+                    onRemove={() => setRemoving(k)}
+                  />
+                ))}
+              </div>
+            </SortableContext>
+            <DragOverlay dropAnimation={{ duration: 160, easing: 'ease-out' }}>
+              {dragId ? (() => {
+                const k = kpis.find((x) => x.id === dragId);
+                return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} conn={connOf(k)} result={results.get(k.id)} view={view} /></div> : null;
+              })() : null}
+            </DragOverlay>
+          </DndContext>
+        )}
+      </CollapsibleSection>
 
       {modal && (
         <KpiModal
@@ -224,7 +229,7 @@ export default function KpiSection({ project, api }) {
           onClose={() => setRemoving(null)}
         />
       )}
-    </section>
+    </>
   );
 }
 

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { loadMailConfig, saveMailConfig, loadReportStatus, runReport, MAIL_SECRET } from '../lib/store.js';
-import { Modal, Field } from './ui.jsx';
+import { CollapsibleSection, Modal, Field } from './ui.jsx';
 
 const WHEN = {
   weekly: 'Every Monday around 07:00 (Vienna), covering the finished week (Mon–Sun).',
@@ -108,57 +108,61 @@ export default function ReportSection({ project, secrets, api, user, onEditProje
   };
 
   return (
-    <section className="section">
-      <div className="section-head">
-        <h2>Email report</h2>
-        <div className="actions">
-          <button className="btn ghost" disabled={!ready || !!running || !project.kpis?.length} onClick={() => send('test')} title={`Sends the report only to ${config?.testTo || user?.email || config?.from || 'you'}`}>Send test to me</button>
-          <button className="btn" disabled={!ready || !!running || !recipients.length || !project.kpis?.length} onClick={() => setConfirm(true)}>Send now</button>
-        </div>
-      </div>
+    <>
+      <CollapsibleSection
+        projectId={project.id}
+        id="report"
+        title="Email report"
+        actions={
+          <>
+            <button className="btn ghost" disabled={!ready || !!running || !project.kpis?.length} onClick={() => send('test')} title={`Sends the report only to ${config?.testTo || user?.email || config?.from || 'you'}`}>Send test to me</button>
+            <button className="btn" disabled={!ready || !!running || !recipients.length || !project.kpis?.length} onClick={() => setConfirm(true)}>Send now</button>
+          </>
+        }
+      >
+        <div className="card report-card">
+          <dl className="report-rows">
+            <div>
+              <dt>Sender</dt>
+              <dd>
+                {config === undefined ? <span className="muted">Loading…</span> : ready
+                  ? <>{config.name ? `${config.name} <${config.from}>` : config.from} <span className="muted small">via Gmail</span></>
+                  : <span className="warn-text">Not set up yet</span>}
+                <button className={`btn sm ${ready ? 'ghost' : 'primary'}`} onClick={() => setModal(true)}>{ready ? 'Change' : 'Set up sender'}</button>
+              </dd>
+            </div>
+            <div>
+              <dt>Recipients</dt>
+              <dd>
+                {recipients.length ? recipients.join(', ') : <span className="warn-text">None</span>}
+                <button className="btn sm ghost" onClick={onEditProject}>Edit</button>
+              </dd>
+            </div>
+            <div><dt>Schedule</dt><dd>{WHEN[project.schedule] || WHEN.manual}</dd></div>
+            <div><dt>Contents</dt><dd>A summary of all KPIs (value, status, change), then each KPI with its key facts and chart, in your tile order, with a link back to reportOS.</dd></div>
+            <div><dt>Last report</dt><dd><Result r={status.last} /></dd></div>
+            <div><dt>Last test</dt><dd><Result r={status.lastTest} test /></dd></div>
+          </dl>
 
-      <div className="card report-card">
-        <dl className="report-rows">
-          <div>
-            <dt>Sender</dt>
-            <dd>
-              {config === undefined ? <span className="muted">Loading…</span> : ready
-                ? <>{config.name ? `${config.name} <${config.from}>` : config.from} <span className="muted small">via Gmail</span></>
-                : <span className="warn-text">Not set up yet</span>}
-              <button className={`btn sm ${ready ? 'ghost' : 'primary'}`} onClick={() => setModal(true)}>{ready ? 'Change' : 'Set up sender'}</button>
-            </dd>
-          </div>
-          <div>
-            <dt>Recipients</dt>
-            <dd>
-              {recipients.length ? recipients.join(', ') : <span className="warn-text">None</span>}
-              <button className="btn sm ghost" onClick={onEditProject}>Edit</button>
-            </dd>
-          </div>
-          <div><dt>Schedule</dt><dd>{WHEN[project.schedule] || WHEN.manual}</dd></div>
-          <div><dt>Contents</dt><dd>A summary of all KPIs (value, status, change), then each KPI with its key facts and chart, in your tile order, with a link back to reportOS.</dd></div>
-          <div><dt>Last report</dt><dd><Result r={status.last} /></dd></div>
-          <div><dt>Last test</dt><dd><Result r={status.lastTest} test /></dd></div>
-        </dl>
-
-        <div className="report-toggle">
-          <label className={`switch ${!canEnable && !enabled ? 'is-disabled' : ''}`}>
-            <input type="checkbox" checked={enabled} disabled={!canEnable && !enabled} onChange={toggle} />
-            <span className="switch-track" aria-hidden="true" />
-            <span><strong>Send automatically</strong>
-              <span className="muted small block">
-                {enabled ? `On — next report ${project.schedule === 'weekly' ? 'on Monday' : project.schedule === 'monthly' ? 'on the 1st' : 'tomorrow morning'}.`
-                  : !ready ? 'Set up the sender first.'
-                    : !recipients.length ? 'Add recipients first.'
-                      : project.schedule === 'manual' ? 'Choose a daily, weekly or monthly schedule in the project settings first.'
-                        : !status.lastTest?.ok ? 'Tip: send a test to yourself first.' : 'Off — reports are only sent when you press “Send now”.'}
+          <div className="report-toggle">
+            <label className={`switch ${!canEnable && !enabled ? 'is-disabled' : ''}`}>
+              <input type="checkbox" checked={enabled} disabled={!canEnable && !enabled} onChange={toggle} />
+              <span className="switch-track" aria-hidden="true" />
+              <span><strong>Send automatically</strong>
+                <span className="muted small block">
+                  {enabled ? `On — next report ${project.schedule === 'weekly' ? 'on Monday' : project.schedule === 'monthly' ? 'on the 1st' : 'tomorrow morning'}.`
+                    : !ready ? 'Set up the sender first.'
+                      : !recipients.length ? 'Add recipients first.'
+                        : project.schedule === 'manual' ? 'Choose a daily, weekly or monthly schedule in the project settings first.'
+                          : !status.lastTest?.ok ? 'Tip: send a test to yourself first.' : 'Off — reports are only sent when you press “Send now”.'}
+                </span>
               </span>
-            </span>
-          </label>
-        </div>
+            </label>
+          </div>
 
-        {running && <p className="small report-run"><span className="spinner-sm" aria-hidden="true" /> {running.mode === 'test' ? 'Test report: ' : 'Report: '}{RUN_TEXT[running.state] || running.state}</p>}
-      </div>
+          {running && <p className="small report-run"><span className="spinner-sm" aria-hidden="true" /> {running.mode === 'test' ? 'Test report: ' : 'Report: '}{RUN_TEXT[running.state] || running.state}</p>}
+        </div>
+      </CollapsibleSection>
 
       {modal && (
         <SenderModal
@@ -183,6 +187,6 @@ export default function ReportSection({ project, secrets, api, user, onEditProje
           <p className="mono small">{recipients.join(', ')}</p>
         </Modal>
       )}
-    </section>
+    </>
   );
 }
