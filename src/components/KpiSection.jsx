@@ -148,7 +148,7 @@ export default function KpiSection({ project, api }) {
       >
         {snap.data && !running && (
           <p className="small muted kpi-updated">
-            Calculated {fmtWhen(snap.data.generatedAt)} {snap.data.trigger === 'schedule' ? '(daily run)' : ''} · recalculated daily at 06:17 (07:17 in summer) for active projects
+            Calculated {fmtWhen(snap.data.generatedAt)} {snap.data.trigger === 'schedule' ? '(daily run)' : ''} · recalculated daily at 06:17 (Warsaw) for active projects
           </p>
         )}
         {running && (
