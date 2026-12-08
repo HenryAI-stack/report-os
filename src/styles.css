@@ -713,3 +713,13 @@ select.input { cursor: pointer; }
 .spark-hit { cursor: pointer; }
 .snap-select { max-width: 280px; }
 .spark-tip { top: -62px; }
+
+/* open KPI card: grip and title stay together on the left, actions on the right */
+.kpi-head-left { display: flex; align-items: flex-start; gap: 6px; min-width: 0; flex: 1 1 260px; }
+.kpi-card.is-open .kpi-head-left .kpi-grip { margin: 1px 0 0 -8px; }
+.kpi-head-left .kpi-title-btn { flex: 1 1 auto; }
+
+/* lock for the KPI order */
+.btn.icon-only { padding: 0; width: 38px; display: inline-grid; place-items: center; align-self: stretch; }
+.lock-btn { color: var(--text-2); }
+.lock-btn.is-on { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--accent-soft); }

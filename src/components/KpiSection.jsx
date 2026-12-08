@@ -36,6 +36,22 @@ function writeView(projectId, v) {
   try { localStorage.setItem(VIEW_KEY(projectId), v); } catch { /* storage unavailable */ }
 }
 
+// Lock: tiles can't be dragged (handy on a phone, where a long press would start a drag). Remembered on this device.
+const LOCK_KEY = 'report-os:kpi-order-locked';
+function readLocked() {
+  try { return localStorage.getItem(LOCK_KEY) === '1'; } catch { return false; }
+}
+function writeLocked(v) {
+  try { localStorage.setItem(LOCK_KEY, v ? '1' : '0'); } catch { /* storage unavailable */ }
+}
+
+const LockIcon = ({ locked }) => (
+  <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+    <rect x="3" y="7" width="10" height="7" rx="1.6" />
+    <path d={locked ? 'M5.5 7V5a2.5 2.5 0 0 1 5 0v2' : 'M5.5 7V5a2.5 2.5 0 0 1 4.9-.7'} />
+  </svg>
+);
+
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const sameDefinition = (k, r) => r && r.template === k.template && r.apiId === k.apiId && JSON.stringify(r.options || {}) === JSON.stringify(k.options || {});
 
@@ -51,6 +67,8 @@ export default function KpiSection({ project, api }) {
   const [snapshots, setSnapshots] = useState(false);
   const [open, setOpen] = useState(() => readOpen(project.id));
   const [view, setView] = useState(() => readView(project.id));
+  const [locked, setLocked] = useState(readLocked);
+  const toggleLock = () => setLocked((v) => { writeLocked(!v); return !v; });
   const alive = useRef(true);
   const latest = useRef(project);
   latest.current = project;
@@ -135,6 +153,17 @@ export default function KpiSection({ project, api }) {
               </div>
             )}
             {kpis.length > 1 && (
+              <button
+                className={`btn icon-only lock-btn ${locked ? 'is-on' : ''}`}
+                onClick={toggleLock}
+                aria-pressed={locked}
+                aria-label={locked ? 'KPI order locked — unlock to drag tiles' : 'Lock the KPI order (no dragging)'}
+                title={locked ? 'Order locked — click to allow dragging tiles again' : 'Lock the order so tiles can’t be moved'}
+              >
+                <LockIcon locked={locked} />
+              </button>
+            )}
+            {kpis.length > 1 && (
               open.length < kpis.length
                 ? <button className="btn ghost" onClick={() => setAll(kpis.map((k) => k.id))}>Expand all</button>
                 : <button className="btn ghost" onClick={() => setAll([])}>Collapse all</button>
@@ -199,6 +228,7 @@ export default function KpiSection({ project, api }) {
                     stale={results.has(k.id) && !sameDefinition(k, results.get(k.id))}
                     loading={snap.loading}
                     dim={running}
+                    locked={locked}
                     open={open.includes(k.id)}
                     view={view}
                     onToggle={() => toggle(k.id)}
@@ -298,9 +328,9 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
 }
 
 function SortableKpi(props) {
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: props.kpi.id });
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id: props.kpi.id, disabled: props.locked });
   const style = { transform: CSS.Translate.toString(transform), transition };
-  const grip = (
+  const grip = props.locked ? null : (
     <span
       ref={setActivatorNodeRef}
       className="kpi-grip"
@@ -316,8 +346,8 @@ function SortableKpi(props) {
       ref={setNodeRef}
       style={style}
       className={`kpi-sortable ${props.open ? 'is-open' : ''} ${isDragging ? 'is-dragging' : ''}`}
-      // a collapsed tile can be dragged anywhere (a short click still opens it); an open card only by its grip
-      {...(props.open ? {} : listeners)}
+      // a collapsed tile can be dragged anywhere (a short click still opens it); an open card only by its grip; locked: neither
+      {...(props.open || props.locked ? {} : listeners)}
     >
       <KpiCard {...props} grip={grip} />
     </div>
@@ -339,11 +369,13 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
   return (
     <article className={`card kpi-card is-open ${dim ? 'is-dim' : ''}`}>
       <header className="kpi-head">
-        {grip}
-        <button className="kpi-title kpi-title-btn" onClick={onToggle} aria-expanded="true" title="Collapse">
-          <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> <ConnLogo conn={conn} />{kpi.name}</h3>
-          <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>
-        </button>
+        <div className="kpi-head-left">
+          {grip}
+          <button className="kpi-title kpi-title-btn" onClick={onToggle} aria-expanded="true" title="Collapse">
+            <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> <ConnLogo conn={conn} />{kpi.name}</h3>
+            <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>
+          </button>
+        </div>
         <div className="kpi-head-right">
           {result && <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>}
           <button className="btn ghost sm" onClick={onEdit}>Edit</button>
