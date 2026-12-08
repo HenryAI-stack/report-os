@@ -91,7 +91,7 @@ export function compareKpi(kpiId, base, target, history, view) {
 export function fmtChange(c) {
   if (c.diff == null) return '';
   if (c.diff === 0) return '±0';
-  const u = Math.abs(c.diff) === 1 && /^[a-z]{4,}s$/.test(c.after.unit || '') ? c.after.unit.slice(0, -1) : c.after.unit; // +1 incident, +1 day
+  const u = Math.abs(c.diff) === 1 && /^([a-z]+ )*[a-z]{3,}s$/.test(c.after.unit || '') ? c.after.unit.slice(0, -1) : c.after.unit; // +1 incident, +1 assignment group
   const unit = c.after.unit === '%' ? ' pts' : u ? ` ${u}` : '';
   const sign = c.diff > 0 ? '+' : '−';
   const pct = c.pct != null && Math.abs(c.pct) > 0 ? ` (${c.pct > 0 ? '+' : '−'}${Math.abs(c.pct)}%)` : '';

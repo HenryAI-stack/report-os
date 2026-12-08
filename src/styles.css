@@ -700,9 +700,10 @@ select.input { cursor: pointer; }
 .snap-saved-actions { display: flex; gap: 6px; }
 
 @media (max-width: 760px) {
-  .snap-row { grid-template-columns: 1fr 140px; gap: 10px 14px; }
-  .snap-row > .snap-name { grid-column: 1 / -1; }
-  .snap-row > span:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+  .snap-row { grid-template-columns: minmax(0, 1fr) 140px; gap: 8px 14px; }
+  .snap-row > .snap-name, .snap-row > .snap-values { grid-column: 1 / -1; }
+  .snap-row > [role='cell']:nth-child(3) { grid-column: 1; grid-row: 3; }
+  .snap-row > [role='cell']:nth-child(4) { grid-column: 2; grid-row: 3; }
   .snap-headrow { display: none; }
   .snap-take-form { flex-basis: 100%; }
 }
@@ -723,3 +724,11 @@ select.input { cursor: pointer; }
 .btn.icon-only { padding: 0; width: 38px; display: inline-grid; place-items: center; align-self: stretch; }
 .lock-btn { color: var(--text-2); }
 .lock-btn.is-on { color: var(--accent-2); border-color: color-mix(in srgb, var(--accent) 55%, var(--border)); background: var(--accent-soft); }
+
+/* snapshot rows: long units ("assignment groups") are cut with … instead of running into the chart; full text on hover */
+.snap-row > [role='cell'] { min-width: 0; }
+.snap-values { min-width: 0; }
+.snap-fig, .snap-change { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-scale { gap: 8px; }
+.db-scale span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.db-scale span:last-child { text-align: right; }

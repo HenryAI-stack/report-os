@@ -292,12 +292,12 @@ function SnapRow({ kpi, conn, c, baseId, targetId, onPick, open, onToggle, befor
           </span>
         </span>
         <span role="cell" className="snap-values">
-          <span className="snap-fig">
+          <span className="snap-fig" title={`${c.before ? fmtValue(c.before.value, c.before.unit) : '—'} → ${c.after ? fmtValue(c.after.value, c.after.unit) : '—'}`}>
             <span className="muted">{c.before ? fmtValue(c.before.value, c.before.unit) : '—'}</span>
             <span className="muted" aria-label="to"> → </span>
             <strong>{c.after ? fmtValue(c.after.value, c.after.unit) : '—'}</strong>
           </span>
-          <span className={`snap-change ${c.tone}`}>
+          <span className={`snap-change ${c.tone}`} title={`${c.diff != null && c.diff !== 0 ? `${fmtChange(c)} · ` : ''}${c.tone === 'neutral' ? 'no target direction' : tone.word}${why ? ` — ${why}` : ''}`}>
             <span aria-hidden="true">{tone.icon}</span> {c.diff != null && c.diff !== 0 ? `${fmtChange(c)} · ` : ''}{c.tone === 'neutral' ? 'no target direction' : tone.word}{why ? ` — ${why}` : ''}
           </span>
         </span>
@@ -325,7 +325,7 @@ function Dumbbell({ c }) {
         {b != null && <span className="db-dot before" style={{ left: `${x(b)}%` }} title={`Snapshot: ${fmtValue(b, unit)}`} />}
         {a != null && <span className="db-dot after" style={{ left: `${x(a)}%` }} title={`${fmtValue(a, unit)}`} />}
       </div>
-      <div className="db-scale"><span>{fmtValue(d.lo, unit)}</span><span>{fmtValue(d.hi, unit)}</span></div>
+      <div className="db-scale"><span title={fmtValue(d.lo, unit)}>{fmtValue(d.lo, unit)}</span><span title={fmtValue(d.hi, unit)}>{fmtValue(d.hi, unit)}</span></div>
     </div>
   );
 }
