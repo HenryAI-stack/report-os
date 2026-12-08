@@ -36,14 +36,8 @@ function writeView(projectId, v) {
   try { localStorage.setItem(VIEW_KEY(projectId), v); } catch { /* storage unavailable */ }
 }
 
-// Lock: tiles can't be dragged (handy on a phone, where a long press would start a drag). Remembered on this device.
-const LOCK_KEY = 'report-os:kpi-order-locked';
-function readLocked() {
-  try { return localStorage.getItem(LOCK_KEY) === '1'; } catch { return false; }
-}
-function writeLocked(v) {
-  try { localStorage.setItem(LOCK_KEY, v ? '1' : '0'); } catch { /* storage unavailable */ }
-}
+// Lock: tiles can't be dragged (handy on a phone, where a long press would start a drag).
+// Saved with the project (kpiOrderLocked), so every browser and device shows the same setting.
 
 const LockIcon = ({ locked }) => (
   <svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
@@ -67,8 +61,16 @@ export default function KpiSection({ project, api }) {
   const [snapshots, setSnapshots] = useState(false);
   const [open, setOpen] = useState(() => readOpen(project.id));
   const [view, setView] = useState(() => readView(project.id));
-  const [locked, setLocked] = useState(readLocked);
-  const toggleLock = () => setLocked((v) => { writeLocked(!v); return !v; });
+  const [lockPending, setLockPending] = useState(null); // shown right away while the project is being saved
+  const locked = lockPending ?? !!project.kpiOrderLocked;
+  const toggleLock = async () => {
+    const next = !locked;
+    setLockPending(next);
+    try {
+      await api.save({ ...latest.current, kpiOrderLocked: next }, next ? 'KPI order locked on all devices' : 'KPI order unlocked on all devices');
+    } catch { /* the app shows the error; the button falls back to the saved state */ }
+    setLockPending(null);
+  };
   const alive = useRef(true);
   const latest = useRef(project);
   latest.current = project;
@@ -156,6 +158,7 @@ export default function KpiSection({ project, api }) {
               <button
                 className={`btn icon-only lock-btn ${locked ? 'is-on' : ''}`}
                 onClick={toggleLock}
+                disabled={lockPending !== null}
                 aria-pressed={locked}
                 aria-label={locked ? 'KPI order locked — unlock to drag tiles' : 'Lock the KPI order (no dragging)'}
                 title={locked ? 'Order locked — click to allow dragging tiles again' : 'Lock the order so tiles can’t be moved'}
