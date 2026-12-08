@@ -140,7 +140,22 @@ function Workspace({ user, onResetToken }) {
       const current = projectsRef.current.find((p) => p.data.id === project.id);
       const saved = await run(msg, () => store.saveProject(project, current?.sha));
       setProjects((list) => [saved, ...list.filter((p) => p.data.id !== project.id)]);
+      // a changed report time / schedule goes into the GitHub schedule (collect.yml)
+      const prev = current?.data;
+      if (!prev || prev.schedule !== project.schedule || (prev.reportTime || '') !== (project.reportTime || '')) {
+        const all = [saved.data, ...projectsRef.current.filter((p) => p.data.id !== project.id).map((p) => p.data)];
+        store.syncReportTimes(all).catch((e) => toast(
+          e.code === 'workflows-permission'
+            ? 'Saved — but the GitHub schedule couldn’t take the new report time yet: see “Schedule” in the Email report block.'
+            : `Saved — but the GitHub schedule couldn’t be updated: ${e.message}`,
+          'error',
+        ));
+      }
       return saved.data;
+    },
+    /** Writes the report times of all projects into the GitHub schedule; resolves with the scheduled times. */
+    syncReportTimes() {
+      return store.syncReportTimes(projectsRef.current.map((p) => p.data));
     },
     async remove(project) {
       const current = projectsRef.current.find((p) => p.data.id === project.id);

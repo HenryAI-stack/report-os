@@ -274,6 +274,37 @@ export async function removeSavedSnapshot(project, id) {
   return loadSavedSnapshots(project);
 }
 
+// ---- report times (GitHub schedule in collect.yml) ----
+const COLLECT_FILE = '.github/workflows/collect.yml';
+let memoryTimes = ['07:03'];
+
+/** Report times the GitHub schedule has now. */
+export async function loadScheduledTimes() {
+  const { scheduledTimes } = await import('./schedule.js');
+  if (useMemory()) return [...memoryTimes];
+  return scheduledTimes((await gh.readText(COLLECT_FILE)).text);
+}
+
+/** Writes the report times these projects need into collect.yml (needs the token permission "Workflows: Read and write"). */
+export async function syncReportTimes(projects) {
+  const { neededTimes, withTimes, scheduledTimes } = await import('./schedule.js');
+  const times = neededTimes(projects);
+  if (useMemory()) { memoryTimes = times; return times; }
+  const { text, sha } = await gh.readText(COLLECT_FILE);
+  if (scheduledTimes(text).join() === times.join()) return times;
+  try {
+    await gh.writeText(COLLECT_FILE, withTimes(text, times), sha, `Report times: ${times.join(', ')}`);
+  } catch (e) {
+    if (e.status === 403 || e.status === 404 || /workflow/i.test(e.message)) {
+      const err = new Error('the reportOS GitHub token needs the permission “Workflows: Read and write”');
+      err.code = 'workflows-permission';
+      throw err;
+    }
+    throw e;
+  }
+  return times;
+}
+
 export async function secretNames() {
   if (useMemory()) return [...memory.secrets];
   try {

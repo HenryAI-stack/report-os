@@ -736,3 +736,5 @@ select.input { cursor: pointer; }
 /* automatic weekly snapshot */
 .snap-auto { margin: -6px 0 18px; padding: 0 2px; }
 .snap-auto-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font: 500 11px 'IBM Plex Mono', monospace; color: var(--accent-2); background: var(--accent-soft); vertical-align: 1px; }
+.schedule-warn { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.schedule-warn p { margin: 0; }

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { loadMailConfig, saveMailConfig, loadReportStatus, runReport, MAIL_SECRET } from '../lib/store.js';
+import { loadMailConfig, saveMailConfig, loadReportStatus, runReport, loadScheduledTimes, MAIL_SECRET } from '../lib/store.js';
 import { CollapsibleSection, Modal, Field } from './ui.jsx';
-import { scheduleText, nextReportDate, fmtNext } from '../lib/schedule.js';
+import { scheduleText, nextReportDate, fmtNext, reportTime, DEFAULT_REPORT_TIME } from '../lib/schedule.js';
 
 const RUN_TEXT = { dispatching: 'Starting…', queued: 'Waiting for GitHub Actions…', in_progress: 'Calculating and drawing the charts…', reading: 'Reading the result…' };
 const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
@@ -71,12 +71,28 @@ export default function ReportSection({ project, secrets, api, user, onEditProje
   const [modal, setModal] = useState(false);
   const [confirm, setConfirm] = useState(false);
   const [running, setRunning] = useState(null); // { mode, state } | null
+  const [times, setTimes] = useState(null); // report times in the GitHub schedule
+  const [timesState, setTimesState] = useState(''); // '' | 'saving' | 'permission' | error text
 
   const reload = useCallback(async () => {
     const [c, s] = await Promise.all([loadMailConfig().catch(() => null), loadReportStatus(project.id).catch(() => ({ last: null, lastTest: null }))]);
     setConfig(c); setStatus(s);
   }, [project.id]);
   useEffect(() => { reload(); }, [reload]);
+  useEffect(() => { loadScheduledTimes().then(setTimes, () => setTimes(null)); }, [project.reportTime, project.schedule]);
+
+  const ownTime = project.schedule !== 'manual' ? reportTime(project) : null;
+  const timeMissing = !!(ownTime && times && !times.includes(ownTime));
+  const updateTimes = async () => {
+    setTimesState('saving');
+    try {
+      setTimes(await api.syncReportTimes());
+      setTimesState('');
+      api.toast('GitHub schedule updated');
+    } catch (e) {
+      setTimesState(e.code === 'workflows-permission' ? 'permission' : e.message);
+    }
+  };
 
   const hasPassword = secrets ? secrets.includes(MAIL_SECRET) : !!config;
   const ready = !!config?.from && hasPassword;
@@ -133,7 +149,27 @@ export default function ReportSection({ project, secrets, api, user, onEditProje
                 <button className="btn sm ghost" onClick={onEditProject}>Edit</button>
               </dd>
             </div>
-            <div><dt>Schedule</dt><dd>{scheduleText(project)} {onEditProject && <button className="btn sm ghost" onClick={onEditProject}>Change</button>}</dd></div>
+            <div>
+              <dt>Schedule</dt>
+              <dd>
+                {scheduleText(project)} {onEditProject && <button className="btn sm ghost" onClick={onEditProject}>Change</button>}
+                {timeMissing && (
+                  <div className="schedule-warn">
+                    <p className="warn-text small">
+                      The GitHub schedule doesn’t have {ownTime} yet, so this report goes out at {DEFAULT_REPORT_TIME} for now.
+                    </p>
+                    {timesState === 'permission' && (
+                      <p className="small">
+                        The reportOS GitHub token needs one more permission: on GitHub open <strong>Settings → Developer settings → Fine-grained tokens</strong>,
+                        edit the token reportOS uses, set <strong>Repository permissions → Workflows</strong> to <strong>Read and write</strong> and save. Then press the button again.
+                      </p>
+                    )}
+                    {timesState && !['saving', 'permission'].includes(timesState) && <p className="error-text small">{timesState}</p>}
+                    <button className="btn sm" onClick={updateTimes} disabled={timesState === 'saving'}>{timesState === 'saving' ? 'Updating…' : 'Update GitHub schedule'}</button>
+                  </div>
+                )}
+              </dd>
+            </div>
             <div><dt>Contents</dt><dd>A summary of all KPIs (value, status, change), then each KPI with its key facts and chart, in your tile order, with a link back to reportOS.</dd></div>
             <div><dt>Last report</dt><dd><Result r={status.last} /></dd></div>
             <div><dt>Last test</dt><dd><Result r={status.lastTest} test /></dd></div>

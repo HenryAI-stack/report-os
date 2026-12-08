@@ -124,6 +124,19 @@ export async function writeJson(path, data, sha, message, { compact = false } = 
   return res.content.sha;
 }
 
+/** Plain text file (not encrypted, e.g. a workflow file) and its sha. */
+export async function readText(path) {
+  const f = await gh(`${repoPath}/contents/${path}?ref=${DATA_REPO.branch}&_=${Date.now()}`);
+  return { text: b64decode(f.content), sha: f.sha };
+}
+export async function writeText(path, text, sha, message) {
+  const res = await gh(`${repoPath}/contents/${path}`, {
+    method: 'PUT',
+    body: { message, content: b64encode(text), branch: DATA_REPO.branch, ...(sha ? { sha } : {}) },
+  });
+  return res.content.sha;
+}
+
 export async function deleteFile(path, sha, message) {
   await gh(`${repoPath}/contents/${path}`, {
     method: 'DELETE',
