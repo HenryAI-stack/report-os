@@ -1,13 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { loadMailConfig, saveMailConfig, loadReportStatus, runReport, MAIL_SECRET } from '../lib/store.js';
 import { CollapsibleSection, Modal, Field } from './ui.jsx';
+import { scheduleText, nextReportDate, fmtNext } from '../lib/schedule.js';
 
-const WHEN = {
-  weekly: 'Every Monday around 07:00 (Vienna), covering the finished week (Mon–Sun).',
-  monthly: 'On the 1st of each month around 07:00 (Vienna), covering the finished month.',
-  daily: 'Every day around 07:00 (Vienna), covering the current week up to yesterday.',
-  manual: 'Manual only — reports go out when you press “Send now”.',
-};
 const RUN_TEXT = { dispatching: 'Starting…', queued: 'Waiting for GitHub Actions…', in_progress: 'Calculating and drawing the charts…', reading: 'Reading the result…' };
 const emailOk = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
 const fmtWhen = (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -138,7 +133,7 @@ export default function ReportSection({ project, secrets, api, user, onEditProje
                 <button className="btn sm ghost" onClick={onEditProject}>Edit</button>
               </dd>
             </div>
-            <div><dt>Schedule</dt><dd>{WHEN[project.schedule] || WHEN.manual}</dd></div>
+            <div><dt>Schedule</dt><dd>{scheduleText(project)} {onEditProject && <button className="btn sm ghost" onClick={onEditProject}>Change</button>}</dd></div>
             <div><dt>Contents</dt><dd>A summary of all KPIs (value, status, change), then each KPI with its key facts and chart, in your tile order, with a link back to reportOS.</dd></div>
             <div><dt>Last report</dt><dd><Result r={status.last} /></dd></div>
             <div><dt>Last test</dt><dd><Result r={status.lastTest} test /></dd></div>
@@ -150,7 +145,7 @@ export default function ReportSection({ project, secrets, api, user, onEditProje
               <span className="switch-track" aria-hidden="true" />
               <span><strong>Send automatically</strong>
                 <span className="muted small block">
-                  {enabled ? `On — next report ${project.schedule === 'weekly' ? 'on Monday' : project.schedule === 'monthly' ? 'on the 1st' : 'tomorrow morning'}.`
+                  {enabled ? `On — next report on ${fmtNext(nextReportDate(project))}.`
                     : !ready ? 'Set up the sender first.'
                       : !recipients.length ? 'Add recipients first.'
                         : project.schedule === 'manual' ? 'Choose a daily, weekly or monthly schedule in the project settings first.'

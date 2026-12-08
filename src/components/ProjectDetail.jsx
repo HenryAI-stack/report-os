@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { scheduleLabel } from '../lib/schedule.js';
 import { AUTH_TYPES, connectorById, secretNamesOf } from '../lib/catalog.js';
 import { CollapsibleSection, Confirm, Monogram, StatusPill, fmtDate } from './ui.jsx';
 import ProjectModal from './ProjectModal.jsx';
@@ -9,7 +10,6 @@ import KpiSection from './KpiSection.jsx';
 import ReportSection from './ReportSection.jsx';
 import { phaseOf } from './Overview.jsx';
 
-const SCHEDULE = { manual: 'Manual only', daily: 'Daily', weekly: 'Weekly', monthly: 'Monthly' };
 const STEPS = [
   { n: 1, label: 'Project', text: 'Name, owner, recipients' },
   { n: 2, label: 'APIs', text: 'Environments to read from' },
@@ -57,7 +57,7 @@ export default function ProjectDetail({ project, secrets, api, user }) {
       <CollapsibleSection projectId={project.id} id="general" title="General">
         <dl className="meta">
           <div><dt>Owner</dt><dd>{project.owner || '—'}</dd></div>
-          <div><dt>Schedule</dt><dd>{SCHEDULE[project.schedule] || '—'}</dd></div>
+          <div><dt>Schedule</dt><dd>{scheduleLabel(project)}</dd></div>
           <div><dt>Recipients</dt><dd>{project.recipients?.join(', ') || '—'}</dd></div>
           <div><dt>Created</dt><dd>{fmtDate(project.createdAt)}</dd></div>
           <div><dt>File</dt><dd className="mono small">projects/{project.id}.json</dd></div>

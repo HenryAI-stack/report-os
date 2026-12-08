@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Field, Modal, STATUS } from './ui.jsx';
 import { slug } from '../lib/catalog.js';
+import { WEEKDAYS, ordinal, weeklyDay, monthlyDay } from '../lib/schedule.js';
 
 const splitList = (s) => s.split(/[,;\n]/).map((x) => x.trim()).filter(Boolean);
 const emailOk = (e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
@@ -13,6 +14,8 @@ export default function ProjectModal({ project, user, existingIds = [], onClose,
     owner: project?.owner || user.email,
     status: project?.status || 'draft',
     schedule: project?.schedule || 'weekly',
+    weeklyDay: weeklyDay(project),
+    monthlyDay: monthlyDay(project),
     recipients: (project?.recipients || [user.email]).join(', '),
     tags: (project?.tags || []).join(', '),
   }));
@@ -44,6 +47,8 @@ export default function ProjectModal({ project, user, existingIds = [], onClose,
         owner: f.owner.trim(),
         status: f.status,
         schedule: f.schedule,
+        weeklyDay: Number(f.weeklyDay),
+        monthlyDay: Number(f.monthlyDay),
         recipients,
         tags: splitList(f.tags),
         createdAt: project?.createdAt || now,
@@ -87,10 +92,24 @@ export default function ProjectModal({ project, user, existingIds = [], onClose,
           <select className="input" value={f.schedule} onChange={set('schedule')}>
             <option value="manual">Manual only</option>
             <option value="daily">Daily</option>
-            <option value="weekly">Weekly (Monday)</option>
-            <option value="monthly">Monthly (1st)</option>
+            <option value="weekly">Weekly</option>
+            <option value="monthly">Monthly</option>
           </select>
         </Field>
+        {f.schedule === 'weekly' && (
+          <Field label="Report day" hint="Covers the last finished week (Mon–Sun).">
+            <select className="input" value={f.weeklyDay} onChange={set('weeklyDay')}>
+              {WEEKDAYS.map((d, i) => <option key={d} value={i + 1}>{d}</option>)}
+            </select>
+          </Field>
+        )}
+        {f.schedule === 'monthly' && (
+          <Field label="Report day" hint="Covers the last finished month.">
+            <select className="input" value={f.monthlyDay} onChange={set('monthlyDay')}>
+              {Array.from({ length: 28 }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{ordinal(n)} of the month</option>)}
+            </select>
+          </Field>
+        )}
         <Field label="Tags" hint="Comma separated">
           <input className="input" value={f.tags} onChange={set('tags')} placeholder="ops, quarterly" />
         </Field>
