@@ -110,8 +110,8 @@ export async function readJson(path) {
   return { data: isEnvelope(raw) ? JSON.parse(await decryptEnvelope(raw, path)) : raw, sha: f.sha };
 }
 
-export async function writeJson(path, data, sha, message) {
-  const text = JSON.stringify(data, null, 2);
+export async function writeJson(path, data, sha, message, { compact = false } = {}) {
+  const text = compact ? JSON.stringify(data) : JSON.stringify(data, null, 2);
   const res = await gh(`${repoPath}/contents/${path}`, {
     method: 'PUT',
     body: {

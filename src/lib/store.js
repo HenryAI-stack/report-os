@@ -164,15 +164,23 @@ export async function runCollect(project, onStatus = () => {}) {
 }
 
 // ---- saved snapshots (taken by hand, compared later) ----
-// snapshots/<project>/saved/index.json — every snapshot without its facts (for comparisons and trends)
-// snapshots/<project>/saved/<id>.json  — one full snapshot (facts included), read when its details are opened
+// snapshots/<project>/saved/index-<year>-q<n>.json — that quarter's snapshots without facts (for comparisons and trends);
+//   one file per quarter keeps every file far below the 1 MB the GitHub contents API returns (≈ 4 KB per snapshot), so there is no limit
+// snapshots/<project>/saved/<id>.json         — one full snapshot (facts included), read when its details are opened
 
 const SAVED_DIR = (projectId) => `snapshots/${projectId}/saved`;
+const SHARD = /^index(-\d{4}-q[1-4])?\.json$/; // index.json = first version (single file), still read
+const shardOf = (takenAt) => `index-${takenAt.slice(0, 4)}-q${Math.floor((Number(takenAt.slice(5, 7)) - 1) / 3) + 1}.json`;
+const sortByTime = (list) => [...list].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
 const memorySaved = new Map(); // projectId → { index: [], full: Map }
 
 function memSaved(projectId) {
   if (!memorySaved.has(projectId)) memorySaved.set(projectId, { index: null, full: new Map() });
   return memorySaved.get(projectId);
+}
+
+async function savedShards(projectId) {
+  return (await gh.listDir(SAVED_DIR(projectId))).filter((e) => e.type === 'file' && SHARD.test(e.name)).map((e) => e.name);
 }
 
 /** Saved snapshots of a project, oldest first (without facts). */
@@ -187,12 +195,13 @@ export async function loadSavedSnapshots(project) {
     }
     return structuredClone(m.index || []);
   }
-  try {
-    return (await gh.readJson(`${SAVED_DIR(project.id)}/index.json`)).data?.snapshots || [];
-  } catch (e) {
-    if (e.status === 404) return [];
-    throw e;
-  }
+  const files = await savedShards(project.id);
+  const parts = await Promise.all(files.map(async (f) => {
+    try { return (await gh.readJson(`${SAVED_DIR(project.id)}/${f}`)).data?.snapshots || []; } catch (e) { if (e.status === 404) return []; throw e; }
+  }));
+  const byId = new Map();
+  for (const s of parts.flat()) byId.set(s.id, s);
+  return sortByTime([...byId.values()]);
 }
 
 /** Full snapshot (facts included). */
@@ -206,9 +215,9 @@ export async function loadSavedSnapshot(projectId, id) {
   }
 }
 
-/** Read–change–write of the index; retried when another device wrote it in between. */
-async function updateSavedIndex(projectId, change, message) {
-  const path = `${SAVED_DIR(projectId)}/index.json`;
+/** Read–change–write of one index file (change returns null = nothing to write); retried when another device wrote it in between. */
+async function updateShard(projectId, file, change, message) {
+  const path = `${SAVED_DIR(projectId)}/${file}`;
   for (let attempt = 0; ; attempt++) {
     let list = [], sha;
     try {
@@ -219,9 +228,11 @@ async function updateSavedIndex(projectId, change, message) {
       if (e.status !== 404) throw e;
     }
     const next = change(list);
+    if (!next) return;
     try {
-      await gh.writeJson(path, { version: 1, snapshots: next }, sha, message);
-      return next;
+      if (!next.length && sha) await gh.deleteFile(path, sha, message);
+      else await gh.writeJson(path, { version: 1, snapshots: next }, sha, message, { compact: true });
+      return;
     } catch (e) {
       if ((e.status === 409 || e.status === 422) && attempt < 2) { await sleep(600); continue; }
       throw e;
@@ -229,36 +240,38 @@ async function updateSavedIndex(projectId, change, message) {
   }
 }
 
-/** Stores a snapshot (full file + index entry); resolves with the new index. */
-export async function addSavedSnapshot(projectId, snap) {
+/** Stores a snapshot (full file + entry in that quarter's index); resolves with all saved snapshots. */
+export async function addSavedSnapshot(project, snap) {
   const { indexEntry } = await import('./snapshots.js');
-  const sortByTime = (list) => [...list].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
   if (useMemory()) {
-    const m = memSaved(projectId);
+    const m = memSaved(project.id);
     m.full.set(snap.id, structuredClone(snap));
     m.index = sortByTime([...(m.index || []), indexEntry(snap)]);
     return structuredClone(m.index);
   }
-  await gh.writeJson(`${SAVED_DIR(projectId)}/${snap.id}.json`, snap, undefined, `Save KPI snapshot ${projectId}`);
-  return updateSavedIndex(projectId, (list) => sortByTime([...list.filter((s) => s.id !== snap.id), indexEntry(snap)]), `Save KPI snapshot ${projectId}`);
+  await gh.writeJson(`${SAVED_DIR(project.id)}/${snap.id}.json`, snap, undefined, `Save KPI snapshot ${project.id}`, { compact: true });
+  await updateShard(project.id, shardOf(snap.takenAt), (list) => sortByTime([...list.filter((s) => s.id !== snap.id), indexEntry(snap)]), `Save KPI snapshot ${project.id}`);
+  return loadSavedSnapshots(project);
 }
 
-/** Deletes a snapshot; resolves with the new index. */
-export async function removeSavedSnapshot(projectId, id) {
+/** Deletes a snapshot (from whichever index file holds it, and its full file); resolves with all saved snapshots. */
+export async function removeSavedSnapshot(project, id) {
   if (useMemory()) {
-    const m = memSaved(projectId);
+    const m = memSaved(project.id);
     m.full.delete(id);
     m.index = (m.index || []).filter((s) => s.id !== id);
     return structuredClone(m.index);
   }
-  const next = await updateSavedIndex(projectId, (list) => list.filter((s) => s.id !== id), `Delete KPI snapshot ${projectId}`);
+  for (const f of await savedShards(project.id)) {
+    await updateShard(project.id, f, (list) => (list.some((s) => s.id === id) ? list.filter((s) => s.id !== id) : null), `Delete KPI snapshot ${project.id}`);
+  }
   try {
-    const { sha } = await gh.readJson(`${SAVED_DIR(projectId)}/${id}.json`);
-    await gh.deleteFile(`${SAVED_DIR(projectId)}/${id}.json`, sha, `Delete KPI snapshot ${projectId}`);
+    const { sha } = await gh.readJson(`${SAVED_DIR(project.id)}/${id}.json`);
+    await gh.deleteFile(`${SAVED_DIR(project.id)}/${id}.json`, sha, `Delete KPI snapshot ${project.id}`);
   } catch (e) {
     if (e.status !== 404) throw e;
   }
-  return next;
+  return loadSavedSnapshots(project);
 }
 
 export async function secretNames() {

@@ -33,6 +33,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
   const [view, setView] = useState(initialView || 'week');
   const [baseId, setBaseId] = useState(null);
   const [targetId, setTargetId] = useState('now');
+  const [fromId, setFromId] = useState(null); // trend starts here (null = first snapshot)
   const [label, setLabel] = useState(defaultLabel());
   const [saving, setSaving] = useState(false);
   const [details, setDetails] = useState(() => new Map());
@@ -60,7 +61,17 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
 
   const byId = (id) => (id === 'now' ? now : list?.find((s) => s.id === id) || null);
   const base = byId(baseId), target = byId(targetId);
-  const history = useMemo(() => [...(list || []), ...(now ? [now] : [])], [list, now]);
+  // Trend window: from the chosen start snapshot up to the "with" side (now or a snapshot).
+  const from = (fromId && list?.find((s) => s.id === fromId)) || list?.[0] || null;
+  const history = useMemo(() => {
+    const saved = (list || []).filter((s) => (!from || s.takenAt >= from.takenAt) && (targetId === 'now' || !target || s.takenAt <= target.takenAt));
+    return [...saved, ...(targetId === 'now' && now ? [now] : [])];
+  }, [list, now, from, target, targetId]);
+  const chooseBase = (id) => {
+    setBaseId(id);
+    const s = list?.find((x) => x.id === id);
+    if (s && from && s.takenAt < from.takenAt) setFromId(s.id); // keep the compared snapshot inside the trend
+  };
 
   // Facts are only in the full snapshot files — load the two compared ones when a row is opened.
   useEffect(() => {
@@ -85,7 +96,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
     setSaving(true);
     try {
       const snap = buildSnapshot(project, latest, { label });
-      const next = await addSavedSnapshot(project.id, snap);
+      const next = await addSavedSnapshot(project, snap);
       setList(next);
       setDetails((m) => new Map(m).set(snap.id, snap));
       api.toast(`Snapshot “${snap.label}” saved`);
@@ -97,7 +108,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
 
   const remove = async (id) => {
     try {
-      const next = await removeSavedSnapshot(project.id, id);
+      const next = await removeSavedSnapshot(project, id);
       setList(next);
       if (baseId === id) setBaseId(null);
       if (targetId === id) setTargetId('now');
@@ -146,7 +157,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
           <div className="snap-controls">
             <label className="snap-select">
               <span className="field-label">Compare</span>
-              <select className="input" value={baseId || ''} onChange={(e) => setBaseId(e.target.value)}>
+              <select className="input" value={baseId || ''} onChange={(e) => chooseBase(e.target.value)}>
                 {newestFirst.map((s) => <option key={s.id} value={s.id}>{optLabel(s)}</option>)}
               </select>
             </label>
@@ -155,6 +166,12 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
               <select className="input" value={targetId} onChange={(e) => setTargetId(e.target.value)}>
                 {now && <option value="now">Now · calculated {fmtWhen(latest.generatedAt)}</option>}
                 {newestFirst.map((s) => <option key={s.id} value={s.id}>{optLabel(s)}</option>)}
+              </select>
+            </label>
+            <label className="snap-select">
+              <span className="field-label">Trend from</span>
+              <select className="input" value={from?.id || ''} onChange={(e) => setFromId(e.target.value)}>
+                {(list || []).map((s, i) => <option key={s.id} value={s.id}>{i === 0 ? `All · ${optLabel(s)}` : optLabel(s)}</option>)}
               </select>
             </label>
             <div className="segmented" role="group" aria-label="Compare values per">
@@ -186,9 +203,9 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
                       <span className="db-dot before key" aria-hidden="true" /> {fmtDay(base.takenAt)}
                       <span className="db-dot after key" aria-hidden="true" /> {target.id === 'now' ? 'now' : fmtDay(target.takenAt)}
                     </span>
-                    <span className="snap-key-sub">on the range of all snapshots</span>
+                    <span className="snap-key-sub">on the range of the trend</span>
                   </span>
-                  <span role="columnheader">Trend ({history.length} values)</span>
+                  <span role="columnheader">Trend since {from ? fmtDay(from.takenAt) : '—'} ({history.length})</span>
                 </div>
                 {rows.map(({ k, c }) => (
                   <SnapRow
@@ -198,6 +215,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
                     c={c}
                     baseId={base.id}
                     targetId={target.id}
+                    onPick={chooseBase}
                     open={openRows.includes(k.id)}
                     onToggle={() => toggleRow(k.id)}
                     before={full(base.id)}
@@ -211,7 +229,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
 
               <div className="snap-foot">
                 <button className="btn ghost sm" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>{showTable ? 'Hide table' : 'Show all snapshots as a table'}</button>
-                <span className="muted small">Better / worse follows each KPI’s target direction (e.g. fewer incidents, higher coverage). Click a KPI to compare its facts.</span>
+                <span className="muted small">Better / worse follows each KPI’s target direction (e.g. fewer incidents, higher coverage). Click a KPI to compare its facts, or a point in a trend to compare that snapshot.</span>
               </div>
               {showTable && <HistoryTable kpis={kpis} history={history} view={view} />}
             </>
@@ -227,7 +245,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
                     <span className="muted small">saved {fmtWhen(s.takenAt)} · values from {fmtWhen(s.computedAt)} · {s.kpis.length} KPIs</span>
                   </div>
                   <div className="snap-saved-actions">
-                    <button className="btn ghost sm" onClick={() => { setBaseId(s.id); setTargetId('now'); }}>Compare with now</button>
+                    <button className="btn ghost sm" onClick={() => { chooseBase(s.id); setTargetId('now'); }}>Compare with now</button>
                     {confirmDel === s.id ? (
                       <>
                         <button className="btn danger sm" onClick={() => remove(s.id)}>Delete for good</button>
@@ -252,7 +270,7 @@ function StatusPill({ status }) {
   return <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>;
 }
 
-function SnapRow({ kpi, conn, c, baseId, targetId, open, onToggle, before, after, baseName, targetName, view }) {
+function SnapRow({ kpi, conn, c, baseId, targetId, onPick, open, onToggle, before, after, baseName, targetName, view }) {
   const tone = TONE[c.tone];
   const logo = conn && logoFor(conn.type);
   const why = c.tone === 'none'
@@ -284,7 +302,7 @@ function SnapRow({ kpi, conn, c, baseId, targetId, open, onToggle, before, after
           </span>
         </span>
         <span role="cell"><Dumbbell c={c} /></span>
-        <span role="cell"><Spark c={c} baseId={baseId} targetId={targetId} /></span>
+        <span role="cell"><Spark c={c} baseId={baseId} targetId={targetId} onPick={onPick} /></span>
       </div>
       {open && <FactsDiff kpiId={kpi.id} view={view} before={before} after={after} baseName={baseName} targetName={targetName} />}
     </div>
@@ -313,7 +331,7 @@ function Dumbbell({ c }) {
 }
 
 /** Every saved value of the KPI in time order; compared snapshot ringed, the later one filled. */
-function Spark({ c, baseId, targetId }) {
+function Spark({ c, baseId, targetId, onPick }) {
   const [hover, setHover] = useState(null);
   const pts = c.series.filter((p) => p.value != null);
   if (pts.length < 2) return <span className="muted small">{pts.length ? 'one value so far' : '—'}</span>;
@@ -335,13 +353,20 @@ function Spark({ c, baseId, targetId }) {
         {ti >= 0 && <circle cx={x(ti)} cy={y(pts[ti].value)} r="4" className="spark-dot after" />}
         {hover != null && hover !== bi && hover !== ti && <circle cx={x(hover)} cy={y(pts[hover].value)} r="3.5" className="spark-dot hover" />}
         {pts.map((p, i) => (
-          <rect key={p.id} x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent" onPointerEnter={() => setHover(i)} />
+          <rect
+            key={p.id}
+            x={x(i) - step / 2} y={0} width={step} height={H} fill="transparent"
+            className={p.id !== 'now' ? 'spark-hit' : ''}
+            onPointerEnter={() => setHover(i)}
+            onClick={() => p.id !== 'now' && onPick?.(p.id)}
+          />
         ))}
       </svg>
       {hover != null && (
         <div className="viz-tip spark-tip" role="status" style={{ left: Math.min(Math.max(0, x(hover) - 80), W - 100) }}>
           <div className="viz-tip-row"><strong>{fmtValue(pts[hover].value, pts[hover].unit)}</strong></div>
           <div className="viz-tip-title">{pts[hover].id === 'now' ? 'Now' : pts[hover].label} · {fmtDay(pts[hover].at)}</div>
+          {pts[hover].id !== 'now' && pts[hover].id !== baseId && <div className="viz-tip-title">Click to compare this snapshot</div>}
         </div>
       )}
     </div>

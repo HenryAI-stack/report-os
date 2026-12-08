@@ -48,10 +48,10 @@ export function buildSnapshot(project, latest, { id, label, takenAt } = {}) {
   };
 }
 
-/** The index keeps every snapshot without its facts (small enough to load all of them for the trend). */
+/** The yearly index keeps only what comparisons and trends need (value, unit, status, direction); the rest is in the full file. */
 export const indexEntry = (s) => ({
   ...s,
-  kpis: s.kpis.map((k) => ({ ...k, ...Object.fromEntries(VIEWS.map((v) => [v, k[v] && (({ facts, period, ...rest }) => rest)(k[v])])) })),
+  kpis: s.kpis.map((k) => ({ id: k.id, name: k.name, ...Object.fromEntries(VIEWS.map((v) => [v, k[v] && { value: k[v].value, unit: k[v].unit, status: k[v].status, better: k[v].better }])) })),
 });
 
 const round = (x) => (Math.abs(x) >= 10 ? Math.round(x * 10) / 10 : Math.round(x * 100) / 100);

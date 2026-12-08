@@ -710,3 +710,6 @@ select.input { cursor: pointer; }
 .snap-key-line { display: inline-flex; align-items: center; gap: 5px; text-transform: uppercase; letter-spacing: 0.02em; }
 .snap-key-line .db-dot.after { margin-left: 6px; }
 .snap-key-sub { text-transform: none; color: var(--text-3); }
+.spark-hit { cursor: pointer; }
+.snap-select { max-width: 280px; }
+.spark-tip { top: -62px; }
