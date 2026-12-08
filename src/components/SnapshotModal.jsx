@@ -40,6 +40,19 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
   const [openRows, setOpenRows] = useState([]);
   const [showTable, setShowTable] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
+  const [autoSaving, setAutoSaving] = useState(false);
+  const autoOn = !!project.autoSnapshot?.enabled;
+
+  const toggleAuto = async () => {
+    setAutoSaving(true);
+    try {
+      await api.save(
+        { ...project, autoSnapshot: { enabled: !autoOn, weekday: 2, time: '08:00', timezone: 'Europe/Warsaw', changedAt: new Date().toISOString() } },
+        autoOn ? 'Automatic snapshot switched off' : 'Automatic snapshot on — every Tuesday at 08:00',
+      );
+    } catch { /* the app shows the error */ }
+    setAutoSaving(false);
+  };
 
   const now = useMemo(() => (latest ? buildSnapshot(project, latest, { id: 'now', label: 'Now', takenAt: latest.generatedAt }) : null), [project, latest]);
 
@@ -143,6 +156,19 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
         </div>
       </div>
 
+      <label className={`switch snap-auto ${autoSaving ? 'is-disabled' : ''}`}>
+        <input type="checkbox" checked={autoOn} disabled={autoSaving} onChange={toggleAuto} />
+        <span className="switch-track" aria-hidden="true" />
+        <span>
+          <strong>Automatic weekly snapshot</strong>
+          <span className="muted small block">
+            {autoOn
+              ? 'On — every Tuesday at 08:00 (Warsaw). The KPIs are recalculated first, so the snapshot has that morning’s values.'
+              : 'Off — snapshots are only saved when you press “Save snapshot”.'}
+          </span>
+        </span>
+      </label>
+
       {error && <p className="error-text small">Could not load the saved snapshots: {error}</p>}
       {!list && !error && <p className="muted small"><span className="spinner sm" /> Loading snapshots…</p>}
 
@@ -241,7 +267,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
               {newestFirst.map((s) => (
                 <li key={s.id}>
                   <div>
-                    <strong>{s.label}</strong>
+                    <strong>{s.label}{s.auto && <span className="snap-auto-badge">automatic</span>}</strong>
                     <span className="muted small">saved {fmtWhen(s.takenAt)} · values from {fmtWhen(s.computedAt)} · {s.kpis.length} KPIs</span>
                   </div>
                   <div className="snap-saved-actions">

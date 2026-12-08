@@ -1,4 +1,5 @@
-// Saved KPI snapshots: taken by hand (e.g. when the weekly report is prepared) and compared later
+// Saved KPI snapshots: taken by hand (e.g. when the weekly report is prepared) or by the weekly automatic run
+// (report-os-data collect.yml MODE=snapshot, .github/scripts/lib/snapshots.mjs — keep both formats identical) and compared later
 // with the current values or with each other. Pure helpers — storage lives in store.js.
 
 export const VIEWS = ['week', 'month'];

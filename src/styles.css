@@ -732,3 +732,7 @@ select.input { cursor: pointer; }
 .db-scale { gap: 8px; }
 .db-scale span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .db-scale span:last-child { text-align: right; }
+
+/* automatic weekly snapshot */
+.snap-auto { margin: -6px 0 18px; padding: 0 2px; }
+.snap-auto-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font: 500 11px 'IBM Plex Mono', monospace; color: var(--accent-2); background: var(--accent-soft); vertical-align: 1px; }
