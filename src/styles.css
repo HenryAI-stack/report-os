@@ -631,3 +631,82 @@ select.input { cursor: pointer; }
 .dp-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .dp-key { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 .dp-key code { word-break: break-all; padding: 6px 8px; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; }
+
+/* ---------- KPI snapshots (save now, compare later) ---------- */
+.modal.xwide { max-width: 1040px; }
+.snap-take { display: flex; gap: 16px; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; padding: 14px 16px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); margin-bottom: 18px; }
+.snap-take-text { display: flex; flex-direction: column; gap: 3px; min-width: 240px; flex: 1 1 320px; }
+.snap-stale { color: var(--warn); }
+.snap-take-form { display: flex; gap: 8px; flex: 0 1 380px; }
+.snap-take-form .input { flex: 1; min-width: 0; }
+.snap-empty { margin-top: 4px; }
+.snap-controls { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+.snap-select { display: flex; flex-direction: column; gap: 4px; flex: 1 1 220px; max-width: 320px; }
+.snap-summary { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 6px; }
+.snap-chip { display: inline-flex; gap: 5px; align-items: center; font: 500 12px 'IBM Plex Mono', monospace; padding: 3px 10px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text-2); }
+.snap-chip.good { background: var(--good-soft); border-color: transparent; color: var(--good); }
+.snap-chip.bad { background: var(--bad-soft); border-color: transparent; color: var(--bad); }
+
+.snap-grid { display: flex; flex-direction: column; }
+.snap-row { display: grid; grid-template-columns: minmax(180px, 1.35fr) minmax(170px, 1.1fr) minmax(150px, 1fr) 140px; gap: 18px; align-items: center; padding: 11px 0; }
+.snap-rowwrap { border-bottom: 1px solid var(--border); }
+.snap-rowwrap:last-child { border-bottom: 0; }
+.snap-headrow { padding: 8px 0; border-bottom: 1px solid var(--border); font: 500 11px 'IBM Plex Mono', monospace; color: var(--text-3); text-transform: uppercase; letter-spacing: 0.02em; }
+.snap-key { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; text-transform: none; letter-spacing: 0; }
+.snap-name { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.snap-name-btn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; padding: 0; color: var(--text); font: inherit; font-weight: 500; text-align: left; cursor: pointer; }
+.snap-name-btn:hover span:last-child { text-decoration: underline; text-underline-offset: 3px; }
+.snap-name-btn .kpi-chevron.open { margin-right: 0; }
+.snap-status { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; padding-left: 18px; }
+.snap-values { display: flex; flex-direction: column; gap: 3px; }
+.snap-fig { font-size: 15px; white-space: nowrap; }
+.snap-fig strong { font-weight: 600; }
+.snap-change { font-size: 12.5px; color: var(--text-2); }
+.snap-change.good { color: var(--good); }
+.snap-change.bad { color: var(--bad); }
+
+/* dumbbell: one hue, two shades — ring = snapshot, filled = later value; track = range of all snapshots */
+.db { display: flex; flex-direction: column; gap: 3px; }
+.db-plot { position: relative; height: 14px; }
+.db-track { position: absolute; left: 0; right: 0; top: 6.5px; height: 1px; background: var(--border-strong); }
+.db-link { position: absolute; top: 6px; height: 2px; background: color-mix(in srgb, var(--viz-1) 45%, var(--surface)); }
+.db-dot { position: absolute; top: 3px; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%; box-shadow: 0 0 0 2px var(--surface); }
+.db-dot.before { background: var(--surface); border: 2px solid color-mix(in srgb, var(--viz-1) 55%, var(--surface)); width: 10px; height: 10px; margin-left: -5px; top: 2px; }
+.db-dot.after { background: var(--viz-1); width: 10px; height: 10px; margin-left: -5px; top: 2px; }
+.db-dot.key { position: static; display: inline-block; margin: 0; box-shadow: none; vertical-align: -1px; }
+.db-scale { display: flex; justify-content: space-between; font: 11px 'IBM Plex Mono', monospace; color: var(--text-3); font-variant-numeric: tabular-nums; }
+
+.spark { position: relative; width: 136px; }
+.spark svg { display: block; overflow: visible; }
+.spark-line { fill: none; stroke: var(--text-3); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.spark-cross { stroke: var(--border-strong); stroke-width: 1; }
+.spark-dot { stroke: var(--surface); stroke-width: 2; }
+.spark-dot.after { fill: var(--viz-1); }
+.spark-dot.before { fill: var(--surface); stroke: color-mix(in srgb, var(--viz-1) 55%, var(--surface)); stroke-width: 2.5; }
+.spark-dot.hover { fill: var(--text-2); }
+.spark-tip { top: -46px; min-width: 0; max-width: 200px; white-space: nowrap; }
+
+.snap-facts { margin: 0 0 12px 18px; }
+.snap-facts td { white-space: normal; vertical-align: top; }
+.snap-facts tr.is-changed td:not(:first-child) { color: var(--text); font-weight: 500; }
+.snap-foot { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 10px; }
+.snap-table { margin-top: 10px; }
+.snap-saved { margin-top: 22px; border-top: 1px solid var(--border); padding-top: 12px; }
+.snap-saved summary { cursor: pointer; font-weight: 500; }
+.snap-saved ul { list-style: none; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; }
+.snap-saved li { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.snap-saved li:last-child { border-bottom: 0; }
+.snap-saved li > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.snap-saved-actions { display: flex; gap: 6px; }
+
+@media (max-width: 760px) {
+  .snap-row { grid-template-columns: 1fr 140px; gap: 10px 14px; }
+  .snap-row > .snap-name { grid-column: 1 / -1; }
+  .snap-row > span:nth-child(3) { grid-column: 1 / -1; grid-row: 3; }
+  .snap-headrow { display: none; }
+  .snap-take-form { flex-basis: 100%; }
+}
+.snap-key { flex-direction: column; align-items: flex-start; gap: 2px; }
+.snap-key-line { display: inline-flex; align-items: center; gap: 5px; text-transform: uppercase; letter-spacing: 0.02em; }
+.snap-key-line .db-dot.after { margin-left: 6px; }
+.snap-key-sub { text-transform: none; color: var(--text-3); }

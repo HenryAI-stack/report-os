@@ -163,6 +163,104 @@ export async function runCollect(project, onStatus = () => {}) {
   return waitForResult({ workflow: COLLECT_WORKFLOW, path: `snapshots/${project.id}/latest.json`, requestId, onStatus, label: 'collection', timeoutMs: 15 * 60 * 1000 });
 }
 
+// ---- saved snapshots (taken by hand, compared later) ----
+// snapshots/<project>/saved/index.json — every snapshot without its facts (for comparisons and trends)
+// snapshots/<project>/saved/<id>.json  — one full snapshot (facts included), read when its details are opened
+
+const SAVED_DIR = (projectId) => `snapshots/${projectId}/saved`;
+const memorySaved = new Map(); // projectId → { index: [], full: Map }
+
+function memSaved(projectId) {
+  if (!memorySaved.has(projectId)) memorySaved.set(projectId, { index: null, full: new Map() });
+  return memorySaved.get(projectId);
+}
+
+/** Saved snapshots of a project, oldest first (without facts). */
+export async function loadSavedSnapshots(project) {
+  if (useMemory()) {
+    const m = memSaved(project.id);
+    if (!m.index) {
+      const { demoSnapshots, indexEntry } = await import('./snapshots.js');
+      const demo = demoSnapshots(project, memorySnapshots.get(project.id));
+      demo.forEach((s) => m.full.set(s.id, s));
+      if (demo.length) m.index = demo.map(indexEntry);
+    }
+    return structuredClone(m.index || []);
+  }
+  try {
+    return (await gh.readJson(`${SAVED_DIR(project.id)}/index.json`)).data?.snapshots || [];
+  } catch (e) {
+    if (e.status === 404) return [];
+    throw e;
+  }
+}
+
+/** Full snapshot (facts included). */
+export async function loadSavedSnapshot(projectId, id) {
+  if (useMemory()) return structuredClone(memSaved(projectId).full.get(id) || null);
+  try {
+    return (await gh.readJson(`${SAVED_DIR(projectId)}/${id}.json`)).data;
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Read–change–write of the index; retried when another device wrote it in between. */
+async function updateSavedIndex(projectId, change, message) {
+  const path = `${SAVED_DIR(projectId)}/index.json`;
+  for (let attempt = 0; ; attempt++) {
+    let list = [], sha;
+    try {
+      const r = await gh.readJson(path);
+      list = r.data?.snapshots || [];
+      sha = r.sha;
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
+    const next = change(list);
+    try {
+      await gh.writeJson(path, { version: 1, snapshots: next }, sha, message);
+      return next;
+    } catch (e) {
+      if ((e.status === 409 || e.status === 422) && attempt < 2) { await sleep(600); continue; }
+      throw e;
+    }
+  }
+}
+
+/** Stores a snapshot (full file + index entry); resolves with the new index. */
+export async function addSavedSnapshot(projectId, snap) {
+  const { indexEntry } = await import('./snapshots.js');
+  const sortByTime = (list) => [...list].sort((a, b) => a.takenAt.localeCompare(b.takenAt));
+  if (useMemory()) {
+    const m = memSaved(projectId);
+    m.full.set(snap.id, structuredClone(snap));
+    m.index = sortByTime([...(m.index || []), indexEntry(snap)]);
+    return structuredClone(m.index);
+  }
+  await gh.writeJson(`${SAVED_DIR(projectId)}/${snap.id}.json`, snap, undefined, `Save KPI snapshot ${projectId}`);
+  return updateSavedIndex(projectId, (list) => sortByTime([...list.filter((s) => s.id !== snap.id), indexEntry(snap)]), `Save KPI snapshot ${projectId}`);
+}
+
+/** Deletes a snapshot; resolves with the new index. */
+export async function removeSavedSnapshot(projectId, id) {
+  if (useMemory()) {
+    const m = memSaved(projectId);
+    m.full.delete(id);
+    m.index = (m.index || []).filter((s) => s.id !== id);
+    return structuredClone(m.index);
+  }
+  const next = await updateSavedIndex(projectId, (list) => list.filter((s) => s.id !== id), `Delete KPI snapshot ${projectId}`);
+  try {
+    const { sha } = await gh.readJson(`${SAVED_DIR(projectId)}/${id}.json`);
+    await gh.deleteFile(`${SAVED_DIR(projectId)}/${id}.json`, sha, `Delete KPI snapshot ${projectId}`);
+  } catch (e) {
+    if (e.status !== 404) throw e;
+  }
+  return next;
+}
+
 export async function secretNames() {
   if (useMemory()) return [...memory.secrets];
   try {

@@ -11,6 +11,7 @@ import {
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import KpiModal from './KpiModal.jsx';
+import SnapshotModal from './SnapshotModal.jsx';
 
 const RUN_TEXT = {
   dispatching: 'Starting calculation on GitHub Actions…',
@@ -47,6 +48,7 @@ export default function KpiSection({ project, api }) {
   const [run, setRun] = useState(null); // { state, started } | { error, runUrl }
   const [modal, setModal] = useState(null); // 'new' | kpi
   const [removing, setRemoving] = useState(null);
+  const [snapshots, setSnapshots] = useState(false);
   const [open, setOpen] = useState(() => readOpen(project.id));
   const [view, setView] = useState(() => readView(project.id));
   const alive = useRef(true);
@@ -138,6 +140,11 @@ export default function KpiSection({ project, api }) {
                 : <button className="btn ghost" onClick={() => setAll([])}>Collapse all</button>
             )}
             {!!kpis.length && (
+              <button className="btn" onClick={() => setSnapshots(true)} disabled={running} title="Save all KPI values now, or compare them with an earlier snapshot">
+                Snapshots
+              </button>
+            )}
+            {!!kpis.length && (
               <button className="btn" onClick={() => refresh()} disabled={running} title="Recalculate all KPIs from the live data">
                 {running ? 'Refreshing…' : '↻ Refresh data'}
               </button>
@@ -218,6 +225,16 @@ export default function KpiSection({ project, api }) {
           api={api}
           onClose={() => setModal(null)}
           onSaved={(p) => refresh(p)}
+        />
+      )}
+      {snapshots && (
+        <SnapshotModal
+          project={project}
+          latest={snap.data}
+          view={view}
+          conns={Object.fromEntries(kpis.map((k) => [k.id, connOf(k)]))}
+          api={api}
+          onClose={() => setSnapshots(false)}
         />
       )}
       {removing && (
