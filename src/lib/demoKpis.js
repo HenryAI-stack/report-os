@@ -205,9 +205,39 @@ snDemo['sn-mi-propose'] = () => ({ status: 'warn', headline: { value: 41, unit: 
   chart: { kind: 'line', unit: 'min', categories: MONTHS6, series: [{ name: 'All candidates (median)', values: [null, null, 52, 38, 47, 41], emphasis: true, color: 'viz-ink' }, { name: 'Promoted (median)', values: [null, null, 35, 22, 31, 28], color: 'sev-error' }, { name: 'Rejected (median)', values: [null, null, 70, 55, 66, 63], color: 'viz-1' }], reference: [{ value: 30, label: 'Target 30 min', kind: 'target' }], yMin: 0, yMax: 90 },
   table: { columns: ['Month', 'Proposed', 'Median', 'Promoted median', 'Rejected median'], rows: [['Nov 26', 30, '41 min', '28 min', '63 min']] }, notes: ['Demo data.'], period: 'Last 6 months (incl. this month)' });
 
+const MI_PHASES = [
+  { key: 'toProposed', label: 'Opened → proposed', color: 'viz-1' },
+  { key: 'direct', label: 'Opened → promoted (no proposal)', color: 'viz-3' },
+  { key: 'inProposed', label: 'Proposed → promoted', color: 'sev-warning' },
+  { key: 'toResolved', label: 'Promoted → resolved', color: 'viz-4' },
+];
+const miDur = (h) => (h < 1 ? `${Math.round(h * 60)} min` : h < 48 ? `${Math.round(h * 10) / 10} h` : `${Math.round(h / 2.4) / 10} days`);
+/** A demo bar in the shape of the real sn-mi-overview items (phases, valueText, tip). Still open = 40 h so far. */
+function miDemoBar(label, prio, service, day, [o, pp, pm, res]) {
+  const hrs = (t) => (t ? Number(t.slice(0, 2)) + Number(t.slice(3)) / 60 : null);
+  const ho = hrs(o), hpp = hrs(pp), hpm = hrs(pm), hres = res ? hrs(res) : ho + 40;
+  const ph = { toProposed: pp ? hpp - ho : 0, direct: pp ? 0 : hpm - ho, inProposed: pp ? hpm - hpp : 0, toResolved: hres - hpm };
+  const total = hres - ho;
+  const when = (t) => `${day} Nov ${t}`;
+  return {
+    label, group: '', title: `${label} — demo incident (${service})`,
+    values: Object.fromEntries(Object.entries(ph).map(([k, v]) => [k, Math.round(v * 100) / 100])),
+    valueText: Object.fromEntries(Object.entries(ph).map(([k, v]) => [k, miDur(v)])),
+    tip: [{ label: 'Opened', value: when(o) }, { label: 'Proposed', value: pp ? when(pp) : 'not proposed' }, { label: 'Promoted', value: when(pm) }, { label: 'Resolved', value: res ? when(res) : 'still open' }, { label: res ? 'Total' : 'Open for', value: miDur(total) }],
+    total: Math.round(total * 100) / 100,
+    valueLabel: `${miDur(total)}${res ? '' : ' · open'} · ${prio} · ${service}`,
+  };
+}
 snDemo['sn-mi-overview'] =() => ({ status: 'info', headline: { value: 14, unit: 'incidents', label: 'Major Incidents in November 2026', delta: { value: 7, previous: 7, unit: '', better: 'down', label: 'vs October 2026' } },
   facts: [{ label: 'P2', value: 12 }, { label: 'P3', value: 2 }, { label: 'Median time to resolve', value: '6.4 h' }, { label: 'Longest', value: '2.1 days (INC0000106 · Networking)' }, { label: 'Most affected service', value: 'Networking (5)' }, { label: 'Candidates proposed / rejected', value: '30 / 12' }],
-  chart: { kind: 'stacked', unit: 'h', hideZero: true, keys: PK, title: 'Every Major Incident in November 2026 — hours from opened to resolved', items: [['INC0000104 · Networking', 0, 3.2, 0], ['INC0000105 · SAP', 0, 6.4, 0], ['INC0000106 · Networking', 0, 36, 0], ['INC0000107 · Email', 0, 1.9, 0], ['INC0000108 · Networking', 0, 1.7, 0]].map(([label, a, b, c]) => ({ label, group: '', values: { P1: a, P2: b, P3: c }, total: a + b + c, valueLabel: `${a + b + c} h` })) },
+  chart: { kind: 'stacked', unit: 'h', hideZero: true, keys: MI_PHASES, title: 'Every Major Incident in November 2026 — opened → proposed → promoted → resolved (hours)', items: [
+    // number, priority, service, day, opened, proposed, promoted, resolved (HH:MM; null = not proposed / still open)
+    ['INC0000104', 'P2', 'Networking', 3, '09:00', '09:25', '09:55', '12:12'],
+    ['INC0000105', 'P2', 'SAP', 6, '13:10', '13:15', '14:40', '19:34'],
+    ['INC0000106', 'P1', 'Networking', 12, '07:00', null, '07:00', null],
+    ['INC0000107', 'P2', 'Email', 19, '10:30', '10:41', '11:02', '12:24'],
+    ['INC0000108', 'P2', 'Networking', 26, '16:00', null, '17:05', '17:42'],
+  ].map(([label, prio, service, day, ...times]) => miDemoBar(label, prio, service, day, times)) },
   table: { columns: ['Number', 'Priority', 'Service', 'Time to resolve'], rows: [['INC0000104', 'P2', 'Networking', '3.2 h']] }, notes: ['Demo data.'], period: 'November 2026' });
 
 const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };

@@ -483,6 +483,10 @@ select.input { cursor: pointer; }
 .viz-tip-row span { color: var(--text-2); }
 .viz-tip-row.warn { color: var(--status-critical); }
 .viz-tip-row.is-current strong { text-decoration: underline; text-underline-offset: 3px; }
+/* optional extra lines of a bar (items[].tip), e.g. the four times of a Major Incident */
+.viz-tip-kv { display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--border); line-height: 1.5; }
+.viz-tip-kv dt { color: var(--text-2); }
+.viz-tip-kv dd { margin: 0; font-variant-numeric: tabular-nums; font-weight: 600; }
 
 @media (max-width: 860px) {
   .kpi-body { grid-template-columns: 1fr; gap: 14px; }
@@ -505,6 +509,7 @@ select.input { cursor: pointer; }
 .viz-band { fill: var(--good); opacity: 0.08; }
 .viz-flag.warn { color: var(--warn); }
 .viz-row-value.is-bad { fill: var(--status-critical); }
+.viz-row-value.is-inside { fill: #fff; paint-order: stroke; stroke: rgba(0, 0, 0, 0.35); stroke-width: 2px; pointer-events: none; }
 
 /* ---------- collapsible KPI tiles ---------- */
 .kpi-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; align-items: start; }

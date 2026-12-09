@@ -245,6 +245,20 @@ export function RangeChart({ chart }) {
 }
 
 // ---------- stacked horizontal bars (absence per person) ----------
+/** Value label of a bar: after the bar; inside the bar end when it doesn't fit there (long bars); else cut with … */
+function RowValue({ text, x0, end, y, width }) {
+  const cw = 7.2; // IBM Plex Mono 12px
+  const need = text.length * cw;
+  if (end + 6 + need <= width - 2) return <text x={end + 6} y={y} className="viz-row-value" dominantBaseline="middle">{text}</text>;
+  if (end - x0 >= need + 14) return <text x={end - 7} y={y} className="viz-row-value is-inside" textAnchor="end" dominantBaseline="middle">{text}</text>;
+  const room = Math.max(2, Math.floor((width - 2 - end - 6) / cw));
+  return (
+    <text x={end + 6} y={y} className="viz-row-value" dominantBaseline="middle">
+      <title>{text}</title>{text.length > room ? `${text.slice(0, room - 1)}…` : text}
+    </text>
+  );
+}
+
 export function StackedBarChart({ chart }) {
   const [ref, width] = useWidth();
   const [hover, setHover] = useState(null); // { item, key }
@@ -297,7 +311,7 @@ export function StackedBarChart({ chart }) {
                   const active = hover?.item === it && hover?.key === k.key;
                   const props = {
                     fill: k.color, className: `viz-seg ${active ? 'is-active' : ''}`, tabIndex: 0,
-                    'aria-label': `${it.label}: ${v} ${chart.unit || 'days'} ${k.label}`,
+                    'aria-label': `${it.label}: ${it.valueText?.[k.key] ?? `${v} ${chart.unit || 'days'}`} ${k.label}`,
                     onPointerEnter: () => setHover({ item: it, key: k.key, x: x1, y: r.y }),
                     onPointerLeave: () => setHover(null),
                     onFocus: () => setHover({ item: it, key: k.key, x: x1, y: r.y }),
@@ -307,7 +321,7 @@ export function StackedBarChart({ chart }) {
                     ? <path key={k.key} d={endPath(x0, Math.max(x0 + 1, x1), y0, BAR)} {...props} />
                     : <rect key={k.key} x={x0} y={y0} width={Math.max(1, x1 - x0)} height={BAR} {...props} />;
                 })}
-                <text x={x(it.total) + 6} y={r.y + ROW / 2} className="viz-row-value" dominantBaseline="middle">{it.valueLabel ?? it.total}</text>
+                <RowValue text={String(it.valueLabel ?? it.total)} x0={x(0)} end={x(it.total)} y={r.y + ROW / 2} width={width} />
               </g>
             );
           })}
@@ -318,9 +332,14 @@ export function StackedBarChart({ chart }) {
             {keys.filter((k) => !chart.hideZero || hover.item.values[k.key]).map((k) => (
               <div key={k.key} className={`viz-tip-row ${k.key === hover.key ? 'is-current' : ''}`}>
                 <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={k.color} /></svg>
-                <strong>{hover.item.values[k.key]} {chart.unit || 'days'}</strong><span>{k.label}</span>
+                <strong>{hover.item.valueText?.[k.key] ?? `${hover.item.values[k.key]} ${chart.unit || 'days'}`}</strong><span>{k.label}</span>
               </div>
             ))}
+            {hover.item.tip?.length > 0 && (
+              <dl className="viz-tip-kv">
+                {hover.item.tip.map((t) => <React.Fragment key={t.label}><dt>{t.label}</dt><dd>{t.value}</dd></React.Fragment>)}
+              </dl>
+            )}
           </Tooltip>
         )}
       </div>

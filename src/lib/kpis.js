@@ -182,7 +182,7 @@ KPI_TEMPLATES['servicenow-report'] = [
   },
   {
     id: 'sn-mi-overview', name: 'Major Incident overview',
-    description: 'Every Major Incident of the last finished month (Monthly) or week (Weekly), with the month or week named on the tile: count, priorities, durations, services and rejected candidates.',
+    description: 'Every Major Incident of the last finished month (Monthly) or week (Weekly), with the month or week named on the tile: count, priorities, durations, services and rejected candidates. One bar per incident, split into opened → proposed → promoted → resolved, with the total and the four times.',
     charts: [{ id: 'stacked', label: 'Bar per incident' }, { id: 'table', label: 'Table only' }],
     options: [],
   },

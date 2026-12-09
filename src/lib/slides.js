@@ -419,8 +419,10 @@ function addKpiSlide(pptx, { kpi, result: raw, conn }, view) {
   const chartTitle = kpi.chart === 'table' ? '' : r.chart ? r.chart.title || '' : r.trend?.title || '';
   const head = (text) => {
     if (!text) return TOP;
-    slide.addText(cut(text, 90), { x: RX, y: TOP, w: RW, h: 0.26, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
-    return TOP + 0.34;
+    const t = cut(text, 110);
+    const n = Math.min(2, lines(t, 12, RW, true));
+    slide.addText(t, { x: RX, y: TOP, w: RW, h: 0.2 * n + 0.06, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
+    return TOP + 0.2 * n + 0.14;
   };
   const spec = chart ? chartSpec(pptx, chart, { x: RX, y: TOP, w: RW, h: BOTTOM - TOP }) : null;
   let more = null;
@@ -439,6 +441,11 @@ function addKpiSlide(pptx, { kpi, result: raw, conn }, view) {
   }
   if (more) notes.push(`${more} shown on the slide.`);
 
+  // per-row details that the app shows on hover (e.g. the four times of every Major Incident)
+  const tipRows = (chart?.items || []).filter((it) => it.tip?.length);
+  if (tipRows.length) {
+    notes.push(tipRows.map((it) => `${it.label}${it.valueLabel ? ` (${it.valueLabel})` : ''}: ${it.tip.map((t) => `${t.label} ${t.value}`).join(' · ')}`).join('\n'));
+  }
   if (r.trend?.title && chart !== r.trend.chart) notes.push(`Trend (in reportOS): ${r.trend.title}${r.trend.note ? ` — ${r.trend.note}` : ''}`);
   if (r.extra?.rows?.length) {
     const ex = r.extra;
