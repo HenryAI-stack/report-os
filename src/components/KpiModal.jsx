@@ -52,6 +52,7 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
       id: kpiId, name: name.trim() || template.name, template: template.id, apiId,
       options: Object.fromEntries(Object.entries(options).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length))),
       chart, createdAt: existing?.createdAt || now, updatedAt: now,
+      ...(existing?.starred ? { starred: true } : {}), // the star (PowerPoint slides) stays when the KPI is edited
     };
     const kpis = existing ? project.kpis.map((k) => (k.id === existing.id ? kpi : k)) : [...(project.kpis || []), kpi];
     setBusy(true);

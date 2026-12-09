@@ -58,3 +58,5 @@ VITE_DEV_BYPASS=1 npm run dev     # skips login, uses an in-memory demo store (d
 - [x] Charts: line, min–max range, stacked bars (+ table view, hover tooltips)
 - [x] Daily + on-demand collection via `collect.yml` in `report-os-data`
 - [ ] HTML email reports
+- [x] PowerPoint slides of the starred KPIs (☆ on each tile): overview slide + one slide per KPI with native, editable charts
+      (`src/lib/slides.js`, pptxgenjs in the browser, loaded only when the slides are built)

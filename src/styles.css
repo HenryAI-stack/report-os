@@ -28,6 +28,7 @@
   --viz-abs-1: #9887ef; --viz-abs-2: #e24d8b; --viz-abs-3: #d28e05;
   --viz-ink: #e6edf3;
   --status-critical: #dc3c3d;
+  --star: #fbbf24;
   color-scheme: dark;
 }
 
@@ -59,6 +60,7 @@
   --viz-abs-1: #6a4ce2; --viz-abs-2: #ee7fac; --viz-abs-3: #f2a600;
   --viz-ink: #191919;
   --status-critical: #dc3c3d;
+  --star: #c27803;
   color-scheme: light;
 }
 
@@ -738,3 +740,40 @@ select.input { cursor: pointer; }
 .snap-auto-badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font: 500 11px 'IBM Plex Mono', monospace; color: var(--accent-2); background: var(--accent-soft); vertical-align: 1px; }
 .schedule-warn { margin-top: 8px; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
 .schedule-warn p { margin: 0; }
+
+/* star: marks a KPI for the PowerPoint slides (saved with the KPI, same on every device) */
+.kpi-star {
+  position: absolute; z-index: 2; top: 8px; right: 28px;
+  width: 26px; height: 26px; display: grid; place-items: center; padding: 0;
+  border: 0; border-radius: 7px; background: none; color: var(--text-3); cursor: pointer;
+  opacity: 0.5; transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.kpi-tile:hover .kpi-star, .kpi-star:focus-visible, .kpi-star.is-on { opacity: 1; }
+.kpi-star:hover { background: var(--surface-2); color: var(--text); }
+.kpi-star.is-on, .kpi-star.is-on:hover { color: var(--star); }
+.kpi-star:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+span.kpi-star { cursor: inherit; }
+.kpi-star.in-head { position: static; opacity: 1; width: 32px; height: 32px; }
+/* the star takes the top-right corner of a tile; the drag grip moves to the bottom-right (free next to status + change) */
+.kpi-tile .kpi-grip { top: auto; bottom: 9px; right: 9px; }
+.kpi-tile-name { padding-right: 24px; }
+.kpi-tile-meta { padding-right: 22px; }
+@media (hover: none) { .kpi-star { opacity: 0.75; } }
+.star-count { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; color: var(--star); font-weight: 600; }
+.star-count svg { width: 13px; height: 13px; }
+.star-inline { color: var(--star); }
+
+/* PowerPoint slides dialog */
+.slides-opts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.slides-opts + .notice { margin-bottom: 14px; }
+.slides-list { list-style: none; margin: 0 0 12px; padding: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+.slides-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 12px; font-size: 14px; }
+.slides-row + .slides-row { border-top: 1px solid var(--border); }
+.slides-row.is-overview { background: var(--surface-2); }
+.slides-no { font: 500 12px 'IBM Plex Mono', monospace; color: var(--text-3); text-align: right; }
+.slides-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slides-val { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+@media (max-width: 640px) {
+  .slides-row { grid-template-columns: 24px minmax(0, 1fr); }
+  .slides-val { grid-column: 2; }
+}

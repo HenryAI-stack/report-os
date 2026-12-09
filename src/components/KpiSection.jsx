@@ -12,6 +12,7 @@ import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordi
 import { CSS } from '@dnd-kit/utilities';
 import KpiModal from './KpiModal.jsx';
 import SnapshotModal from './SnapshotModal.jsx';
+import SlidesModal from './SlidesModal.jsx';
 
 const RUN_TEXT = {
   dispatching: 'Starting calculation on GitHub Actions…',
@@ -46,6 +47,34 @@ const LockIcon = ({ locked }) => (
   </svg>
 );
 
+// Star: marks a KPI for the PowerPoint slides. Saved with the KPI definition (starred: true), so it shows on every device.
+const StarIcon = ({ on }) => (
+  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round">
+    <path d="M8 1.6l1.95 3.95 4.36.63-3.15 3.08.74 4.34L8 11.55 4.1 13.6l.74-4.34L1.69 6.18l4.36-.63L8 1.6z" />
+  </svg>
+);
+
+function StarButton({ kpi, on, onToggle, className = '' }) {
+  return (
+    <button
+      type="button"
+      className={`kpi-star ${on ? 'is-on' : ''} ${className}`}
+      aria-pressed={on}
+      aria-label={on ? `${kpi.name}: starred for the slides — remove the star` : `Star ${kpi.name} for the slides`}
+      title={on ? 'Starred — on the PowerPoint slides (click to remove)' : 'Star this KPI to put it on the PowerPoint slides'}
+      onPointerDown={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); onToggle(); }}
+    >
+      <StarIcon on={on} />
+    </button>
+  );
+}
+
+const withStar = (k, on) => {
+  const { starred, ...rest } = k;
+  return on ? { ...rest, starred: true } : rest;
+};
+
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
 const sameDefinition = (k, r) => r && r.template === k.template && r.apiId === k.apiId && JSON.stringify(r.options || {}) === JSON.stringify(k.options || {});
 
@@ -59,6 +88,7 @@ export default function KpiSection({ project, api }) {
   const [modal, setModal] = useState(null); // 'new' | kpi
   const [removing, setRemoving] = useState(null);
   const [snapshots, setSnapshots] = useState(false);
+  const [slides, setSlides] = useState(false);
   const [open, setOpen] = useState(() => readOpen(project.id));
   const [view, setView] = useState(() => readView(project.id));
   const [lockPending, setLockPending] = useState(null); // shown right away while the project is being saved
@@ -77,6 +107,50 @@ export default function KpiSection({ project, api }) {
   useEffect(() => () => { alive.current = false; }, []);
 
   useEffect(() => { setOpen(readOpen(project.id)); setView(readView(project.id)); }, [project.id]);
+
+  // Stars: shown at once, saved together a moment after the last click (quick taps on several tiles = one save).
+  const [starOverride, setStarOverride] = useState({}); // kpi id → starred, until the saved project says the same
+  const overrideRef = useRef(starOverride);
+  overrideRef.current = starOverride;
+  const starTimer = useRef(null);
+  const starSaving = useRef(false);
+  const isStarred = (k) => (k.id in starOverride ? starOverride[k.id] : !!k.starred);
+  const flushStars = useCallback(async () => {
+    starTimer.current = null;
+    if (starSaving.current) { starTimer.current = setTimeout(flushStars, 400); return; }
+    const p = latest.current;
+    const pending = Object.entries(overrideRef.current).filter(([id, on]) => {
+      const k = (p.kpis || []).find((x) => x.id === id);
+      return k && !!k.starred !== on;
+    });
+    if (!pending.length) { setStarOverride({}); return; }
+    const want = Object.fromEntries(pending);
+    starSaving.current = true;
+    try {
+      await api.save({ ...p, kpis: p.kpis.map((k) => (k.id in want ? withStar(k, want[k.id]) : k)) }, null);
+    } catch {
+      // the app shows the error; the stars fall back to the saved state
+      setStarOverride((cur) => Object.fromEntries(Object.entries(cur).filter(([id, on]) => want[id] !== on)));
+    }
+    starSaving.current = false;
+  }, [api]);
+  const toggleStar = (k) => {
+    const next = !isStarred(k);
+    setStarOverride((cur) => ({ ...cur, [k.id]: next }));
+    clearTimeout(starTimer.current);
+    starTimer.current = setTimeout(flushStars, 600);
+  };
+  // saved → drop the overrides the project now matches
+  useEffect(() => {
+    setStarOverride((cur) => {
+      const ids = Object.keys(cur);
+      const keep = ids.filter((id) => { const k = (project.kpis || []).find((x) => x.id === id); return k && !!k.starred !== cur[id]; });
+      return keep.length === ids.length ? cur : Object.fromEntries(keep.map((id) => [id, cur[id]]));
+    });
+  }, [project.kpis]);
+  useEffect(() => { setStarOverride({}); }, [project.id]);
+  // leaving the page right after a click still saves it
+  useEffect(() => () => { if (starTimer.current) { clearTimeout(starTimer.current); flushStars(); } }, [flushStars]);
   const chooseView = (v) => { setView(v); writeView(project.id, v); };
   const toggle = (id) => setOpen((cur) => {
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
@@ -137,6 +211,7 @@ export default function KpiSection({ project, api }) {
   };
   const results = new Map((snap.data?.kpis || []).map((r) => [r.id, r]));
   const running = run && !run.error;
+  const starredKpis = kpis.filter(isStarred);
 
   return (
     <>
@@ -174,6 +249,11 @@ export default function KpiSection({ project, api }) {
             {!!kpis.length && (
               <button className="btn" onClick={() => setSnapshots(true)} disabled={running} title="Save all KPI values now, or compare them with an earlier snapshot">
                 Snapshots
+              </button>
+            )}
+            {!!kpis.length && (
+              <button className="btn" onClick={() => setSlides(true)} disabled={running || snap.loading} title="PowerPoint slides of the starred KPIs: overview + one slide per KPI">
+                Slides{starredKpis.length > 0 && <span className="star-count" aria-label={`, ${starredKpis.length} starred`}><StarIcon on /> {starredKpis.length}</span>}
               </button>
             )}
             {!!kpis.length && (
@@ -232,6 +312,8 @@ export default function KpiSection({ project, api }) {
                     loading={snap.loading}
                     dim={running}
                     locked={locked}
+                    starred={isStarred(k)}
+                    onStar={() => toggleStar(k)}
                     open={open.includes(k.id)}
                     view={view}
                     onToggle={() => toggle(k.id)}
@@ -244,7 +326,7 @@ export default function KpiSection({ project, api }) {
             <DragOverlay dropAnimation={{ duration: 160, easing: 'ease-out' }}>
               {dragId ? (() => {
                 const k = kpis.find((x) => x.id === dragId);
-                return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} conn={connOf(k)} result={results.get(k.id)} view={view} /></div> : null;
+                return k ? <div className="kpi-drag-ghost"><KpiTile kpi={k} conn={connOf(k)} result={results.get(k.id)} view={view} starred={isStarred(k)} /></div> : null;
               })() : null}
             </DragOverlay>
           </DndContext>
@@ -268,6 +350,16 @@ export default function KpiSection({ project, api }) {
           conns={Object.fromEntries(kpis.map((k) => [k.id, connOf(k)]))}
           api={api}
           onClose={() => setSnapshots(false)}
+        />
+      )}
+      {slides && (
+        <SlidesModal
+          project={project}
+          items={starredKpis.map((k) => ({ kpi: k, result: results.get(k.id) || null, conn: connOf(k) }))}
+          latest={snap.data}
+          view={view}
+          api={api}
+          onClose={() => setSlides(false)}
         />
       )}
       {removing && (
@@ -294,14 +386,15 @@ function ConnLogo({ conn }) {
   return <img className="kpi-logo" src={src} alt="" title={conn.name} width="18" height="18" />;
 }
 
-function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, grip }) {
+function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, grip, starred, onStar }) {
   const result = pickView(raw, view);
   const st = result ? STATUS_META[result.status] || STATUS_META.none : null;
   const h = result?.headline;
   return (
-    <article className={`card kpi-card kpi-tile status-${result?.status || 'none'} ${dim ? 'is-dim' : ''}`}>
+    <article className={`card kpi-card kpi-tile status-${result?.status || 'none'} ${dim ? 'is-dim' : ''} ${starred ? 'is-starred' : ''}`}>
       {grip}
-      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}${conn ? ` (${conn.name})` : ''}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${h?.secondary ? `, ${fmtValue(h.secondary)} ${h.secondary.label}` : ''}${st ? `, ${st.label}` : ''}. Show details`}>
+      {onStar ? <StarButton kpi={kpi} on={!!starred} onToggle={onStar} /> : starred && <span className="kpi-star is-on" aria-hidden="true"><StarIcon on /></span>}
+      <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}${conn ? ` (${conn.name})` : ''}${starred ? ', starred' : ''}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${h?.secondary ? `, ${fmtValue(h.secondary)} ${h.secondary.label}` : ''}${st ? `, ${st.label}` : ''}. Show details`}>
         <span className="kpi-tile-top">
           <span className="kpi-tile-name"><ConnLogo conn={conn} />{kpi.name}</span>
           <span className="kpi-chevron" aria-hidden="true">▾</span>
@@ -362,7 +455,7 @@ function KpiCard(props) {
   return <KpiFull {...props} />;
 }
 
-function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip }) {
+function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip, starred, onStar }) {
   const result = pickView(raw, view);
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
   const tpl = templateById(null, kpi.template);
@@ -381,6 +474,7 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
         </div>
         <div className="kpi-head-right">
           {result && <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>}
+          {onStar && <StarButton kpi={kpi} on={!!starred} onToggle={onStar} className="in-head" />}
           <button className="btn ghost sm" onClick={onEdit}>Edit</button>
           <button className="btn ghost sm danger-text" onClick={onRemove}>Remove</button>
         </div>

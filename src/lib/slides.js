@@ -1,0 +1,507 @@
+// PowerPoint slides for the starred KPIs: an overview slide (one tile per KPI) first, then one slide per KPI
+// with headline, status, change, facts and the KPI's chart as a native — editable — PowerPoint chart.
+// Built in the browser from the latest calculation (snapshots/<project>/latest.json); pptxgenjs is loaded on demand.
+// Also importable in Node (tests): buildKpiDeck(...) → pres, then pres.write({ outputType: 'nodebuffer' }).
+
+import { STATUS_META, templateById } from './kpis.js';
+import { isoWeek } from './snapshots.js';
+
+const W = 10; // LAYOUT_16x9: 10 × 5.625 in
+const M = 0.5;
+const FONT = 'Calibri';
+const TOP = 1.35; // content starts below title + subtitle
+const BOTTOM = 5.0; // content ends above the footer
+const LAYOUT = 'REPORTOS_KPI';
+
+const C = {
+  text: '111827', text2: '4B5563', text3: '6B7280', card: 'F3F5F8', grid: 'E5E7EB', white: 'FFFFFF', band: 'BDBDBD',
+};
+const TONE = { good: '047857', bad: 'DC2626', neutral: '4B5563' };
+const STATUS_COLORS = {
+  good: { fg: '047857', bg: 'DDF2E8' },
+  warn: { fg: '9A4A07', bg: 'FBEBD0' },
+  bad: { fg: 'C81E1E', bg: 'FBE1E1' },
+  error: { fg: 'C81E1E', bg: 'FBE1E1' },
+  info: { fg: '4B5563', bg: 'E8EBF0' },
+  none: { fg: '4B5563', bg: 'E8EBF0' },
+};
+// chart colors = the app's light theme (styles.css), so slides and screen match
+const VAR = {
+  'viz-1': '257DE0', 'viz-2': 'F47230', 'viz-3': '00B894', 'viz-4': '6A4CE2', 'viz-5': 'EE7FAC', 'viz-ink': '191919',
+  'viz-abs-1': '6A4CE2', 'viz-abs-2': 'EE7FAC', 'viz-abs-3': 'F2A600',
+  'sev-critical': 'DC3C3D', 'sev-error': 'F18A59', 'sev-warning': 'FBB315', 'status-critical': 'DC3C3D',
+};
+const CENTER = { Bangalore: VAR['viz-1'], Warsaw: VAR['viz-2'], 'Mexico City': VAR['viz-3'] };
+const EXTRA = [VAR['viz-4'], VAR['viz-5']];
+const ABSENCE = { vacation: VAR['viz-abs-1'], sick: VAR['viz-abs-2'], other: VAR['viz-abs-3'] };
+
+const hex = (name) => VAR[String(name || '').replace(/^var\(--|\)$/g, '')] || null;
+const seriesHex = (s, i) => hex(s.color) || (s.name.startsWith('All centers') ? VAR['viz-ink'] : CENTER[s.name] || EXTRA[i % EXTRA.length]);
+const keyHex = (k, i) => hex(k.color) || ABSENCE[k.key] || [VAR['viz-4'], VAR['viz-1'], VAR['viz-2'], VAR['viz-3']][i % 4];
+const groupHex = (g, i) => CENTER[g] || [VAR['viz-1'], VAR['viz-2'], VAR['viz-3'], VAR['viz-4'], VAR['viz-5']][i % 5];
+
+const pickView = (r, view) => (r?.views ? (r.views[view] ? { ...r, ...r.views[view] } : null) : r);
+const unitText = (u) => (!u ? '' : u === '%' ? '%' : ` ${u}`);
+const cut = (s, n) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+
+/** Rough number of lines a text needs in a box (Calibri ≈ 0.5 em per character, a little slack). */
+const lines = (text, pt, widthIn, bold = false) => Math.max(1, Math.ceil((String(text).length * pt * (bold ? 0.54 : 0.5)) / 72 / widthIn));
+
+const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
+
+/** Same wording as the tile: "this week" / "this month" unless the KPI names its own period. */
+function subLabel(raw, h, view) {
+  if (raw?.views && (!h?.label || /this (week|month)/.test(h.label))) return view === 'week' ? 'this week' : 'this month';
+  return h?.label || '';
+}
+
+/** "▼ −0.3 h vs previous week (better)" — the same reading as the app's DeltaBadge. */
+export function deltaText(d) {
+  if (!d) return null;
+  if (d.value == null) return { text: `No comparison ${String(d.label || '').replace(/^vs /, 'with ')}`, tone: 'neutral' };
+  const dir = d.value > 0 ? 'up' : d.value < 0 ? 'down' : 'flat';
+  const tone = dir === 'flat' || !d.better ? 'neutral' : dir === d.better ? 'good' : 'bad';
+  const arrow = { up: '▲', down: '▼', flat: '=' }[dir];
+  const unit = d.unit === 'pts' ? ' pts' : d.unit ? ` ${d.unit}` : '';
+  const word = { good: ' (better)', bad: ' (worse)', neutral: '' }[tone];
+  const value = dir === 'flat' ? '±0' : `${d.value > 0 ? '+' : '−'}${Math.abs(d.value)}`;
+  return { text: `${arrow} ${value}${unit} ${d.label || ''}${word}`.replace(/\s+/g, ' ').trim(), tone };
+}
+
+/** The period the slides show, for the overview subtitle and the file name. */
+export function deckPeriod(view, generatedAt) {
+  const d = generatedAt ? new Date(generatedAt) : new Date();
+  return view === 'week'
+    ? { label: `Week ${isoWeek(d)}`, file: `week-${isoWeek(d)}` }
+    : { label: d.toLocaleString('en-GB', { month: 'long', year: 'numeric' }), file: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
+}
+
+export function deckFileName(project, view, generatedAt) {
+  const day = new Date().toISOString().slice(0, 10);
+  const safe = String(project.id || 'project').replace(/[^a-z0-9-]+/gi, '-');
+  return `report-os_${safe}_${deckPeriod(view, generatedAt).file}_${day}.pptx`;
+}
+
+// ---------- charts ----------
+
+const axisFont = () => ({
+  catAxisLabelFontFace: FONT, valAxisLabelFontFace: FONT, legendFontFace: FONT, dataLabelFontFace: FONT,
+  catAxisLabelFontSize: 10, valAxisLabelFontSize: 10, legendFontSize: 10, dataLabelFontSize: 9,
+  catAxisLabelColor: C.text3, valAxisLabelColor: C.text3, legendColor: C.text2,
+  valGridLine: { color: C.grid, size: 0.75 }, catGridLine: { style: 'none' },
+  valAxisLineShow: false, catAxisLineShow: true,
+});
+
+// only short units go on the axis ("4 h", "30 min", "90%"); counts ("incidents", "alerts", "days") stay plain numbers
+const valFormat = (unit) => (unit === '%' ? '0"%"' : unit === 'h' || unit === 'min' ? `General" ${unit}"` : 'General');
+const shortCat = (c) => String(c).split(' · ')[0];
+/** Whole-number steps for small counts (no 0.5 incidents on the axis). */
+const countAxis = (max) => (max <= 6 ? { valAxisMajorUnit: 1 } : max <= 12 ? { valAxisMajorUnit: 2 } : {});
+const rowLabel = (it, groups) => cut(groups > 1 && it.group ? `${it.label} (${it.group})` : it.label, 34);
+const MAX_ROWS = 15;
+
+/** One chart of a KPI result → arguments for slide.addChart, or null when it can't be drawn. */
+export function chartSpec(pptx, chart, box) {
+  if (!chart) return null;
+  const T = pptx.charts;
+  const base = { ...box, ...axisFont() };
+
+  if (chart.kind === 'line') {
+    const labels = (chart.categories || []).map(shortCat);
+    if (!labels.length || !(chart.series || []).length) return null;
+    const vals = (v) => labels.map((_, i) => num(v?.[i]));
+    const emph = chart.series.filter((s) => s.emphasis);
+    const norm = chart.series.filter((s) => !s.emphasis);
+    const refs = chart.reference || [];
+    const groups = [];
+    // the overall series is a wide grey band underneath (as in the app), the center lines on top, targets dashed
+    if (emph.length) groups.push({ type: T.LINE, data: emph.map((s) => ({ name: s.name, labels, values: vals(s.values) })), options: { chartColors: emph.map(() => C.band), lineSize: 6, lineDataSymbol: 'none' } });
+    if (norm.length) groups.push({ type: T.LINE, data: norm.map((s) => ({ name: s.name, labels, values: vals(s.values) })), options: { chartColors: norm.map((s, i) => seriesHex(s, i)), lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 6 } });
+    if (refs.length) groups.push({ type: T.LINE, data: refs.map((r) => ({ name: r.label, labels, values: labels.map(() => r.value) })), options: { chartColors: refs.map((r) => (r.kind === 'limit' ? VAR['status-critical'] : C.text3)), lineSize: 1.25, lineDash: 'dash', lineDataSymbol: 'none' } });
+    const all = [...emph, ...norm, ...refs.map((r) => ({ values: [r.value] }))].flatMap((s) => s.values || []).map(num).filter((v) => v != null);
+    const opts = {
+      ...base,
+      displayBlanksAs: 'gap',
+      valAxisMinVal: chart.yMin ?? 0,
+      ...(chart.yMax != null ? { valAxisMaxVal: chart.yMax } : chart.unit === '%' && Math.max(0, ...all) <= 100 ? { valAxisMaxVal: 100 } : {}),
+      valAxisLabelFormatCode: valFormat(chart.unit),
+      showLegend: emph.length + norm.length + refs.length > 1, legendPos: 'b',
+    };
+    return groups.length === 1 ? [groups[0].type, groups[0].data, { ...opts, ...groups[0].options }] : [groups, opts];
+  }
+
+  if (chart.kind === 'columns') {
+    const items = chart.items || [];
+    const keys = chart.keys || [];
+    if (!items.length || !keys.length) return null;
+    const labels = items.map((it) => shortCat(it.label));
+    const bars = { type: T.BAR, data: keys.map((k) => ({ name: k.label, labels, values: items.map((it) => it.values?.[k.key] || 0) })), options: { barDir: 'col', barGrouping: 'stacked', chartColors: keys.map(keyHex), barGapWidthPct: 70 } };
+    const max = Math.max(0, ...items.map((it) => Math.max(keys.reduce((n, k) => n + (it.values?.[k.key] || 0), 0), chart.beside ? it.beside || 0 : 0)));
+    const opts = { ...base, valAxisMinVal: 0, valAxisLabelFormatCode: 'General', ...countAxis(max), showLegend: keys.length > 1 || !!chart.beside, legendPos: 'b' };
+    if (!chart.beside) return [bars.type, bars.data, { ...opts, ...bars.options }];
+    // a second figure per column (e.g. candidates proposed next to Major Incidents declared) as a line on the same axis
+    const beside = { type: T.LINE, data: [{ name: chart.beside.label, labels, values: items.map((it) => it.beside || 0) }], options: { chartColors: [hex(chart.beside.color) || VAR['viz-1']], lineSize: 2, lineDataSymbol: 'circle', lineDataSymbolSize: 6 } };
+    return [[bars, beside], opts];
+  }
+
+  if (chart.kind === 'stacked') {
+    const all = chart.items || [];
+    const keys = chart.keys || [];
+    if (!all.length || !keys.length) return null;
+    const items = all.slice(0, MAX_ROWS).reverse(); // a bar chart draws the first category at the bottom
+    const groups = new Set(items.map((it) => it.group).filter(Boolean)).size;
+    const labels = items.map((it) => rowLabel(it, groups));
+    const shown = chart.hideZero ? keys.filter((k) => items.some((it) => it.values?.[k.key])) : keys;
+    const max = Math.max(0, ...items.map((it) => shown.reduce((n, k) => n + (it.values?.[k.key] || 0), 0)));
+    return [T.BAR, shown.map((k) => ({ name: k.label, labels, values: items.map((it) => it.values?.[k.key] || 0) })), {
+      ...base, barDir: 'bar', barGrouping: 'stacked', chartColors: shown.map((k) => keyHex(k, keys.indexOf(k))), barGapWidthPct: 45,
+      valAxisMinVal: 0, valAxisLabelFormatCode: valFormat(chart.unit), ...(chart.unit === 'h' || chart.unit === 'min' ? {} : countAxis(max)),
+      showLegend: shown.length > 1, legendPos: 'b',
+      _more: all.length > MAX_ROWS ? `First ${MAX_ROWS} of ${all.length} rows` : null,
+    }];
+  }
+
+  if (chart.kind === 'bars') {
+    const all = chart.items || [];
+    if (!all.length) return null;
+    const items = all.slice(0, MAX_ROWS).reverse();
+    const groupNames = [...new Set(items.map((it) => it.group || ''))];
+    const labels = items.map((it) => cut(it.label, 34));
+    const top = Math.max(100, ...items.map((i) => i.value || 0), chart.band?.to || 0);
+    // one series per center (zeros elsewhere, stacked) so every bar keeps its center color and the legend names the centers
+    return [T.BAR, groupNames.map((g) => ({ name: g || 'Value', labels, values: items.map((it) => ((it.group || '') === g ? it.value || 0 : 0)) })), {
+      ...base, barDir: 'bar', barGrouping: 'stacked', chartColors: groupNames.map(groupHex), barGapWidthPct: 45,
+      valAxisMinVal: 0, valAxisMaxVal: Math.ceil((top + 5) / 20) * 20, valAxisLabelFormatCode: valFormat(chart.unit),
+      showValue: true, dataLabelPosition: 'inEnd', dataLabelColor: C.white, dataLabelFormatCode: chart.unit === '%' ? '0"%";;;' : 'General;;;',
+      showLegend: groupNames.length > 1, legendPos: 'b',
+      _more: all.length > MAX_ROWS ? `First ${MAX_ROWS} of ${all.length} people` : null,
+    }];
+  }
+
+  if (chart.kind === 'range') {
+    const all = chart.items || [];
+    if (!all.length) return null;
+    const items = all.slice(0, MAX_ROWS).reverse();
+    const groups = new Set(items.map((it) => it.group).filter(Boolean)).size;
+    const labels = items.map((it) => rowLabel(it, groups));
+    return [T.BAR, [
+      { name: 'Lowest', labels, values: items.map((it) => it.min ?? 0) },
+      { name: 'Average', labels, values: items.map((it) => it.avg ?? 0) },
+      { name: 'Highest', labels, values: items.map((it) => it.max ?? 0) },
+    ], {
+      ...base, barDir: 'bar', barGrouping: 'clustered', chartColors: ['A9CBF4', '5E9FE8', '1F63B8'], barGapWidthPct: 40,
+      valAxisMinVal: 0, valAxisLabelFormatCode: valFormat(chart.unit), showLegend: true, legendPos: 'b',
+      _more: all.length > MAX_ROWS ? `First ${MAX_ROWS} of ${all.length} people` : null,
+    }];
+  }
+  return null;
+}
+
+// ---------- slide parts ----------
+
+function pill(slide, status, x, y) {
+  const meta = STATUS_META[status] || STATUS_META.none;
+  const col = STATUS_COLORS[status] || STATUS_COLORS.none;
+  const text = `${meta.icon}  ${meta.label}`;
+  const w = Math.max(0.95, 0.3 + text.length * 0.075);
+  slide.addText(text, {
+    shape: 'roundRect', rectRadius: 0.13, x, y, w, h: 0.27, fill: { color: col.bg }, color: col.fg,
+    fontFace: FONT, fontSize: 10, bold: true, align: 'center', valign: 'middle', margin: 0, isTextBox: true,
+    objectName: `Status ${meta.label}`,
+  });
+  return w;
+}
+
+function valueRuns(h, valuePt, unitPt) {
+  const v = h?.value == null ? '—' : String(h.value);
+  const u = unitText(h?.unit);
+  return [
+    { text: v, options: { fontSize: valuePt, bold: true, color: C.text } },
+    ...(u ? [{ text: u, options: { fontSize: unitPt, bold: false, color: C.text2 } }] : []),
+  ];
+}
+
+function layout(pptx, project) {
+  pptx.defineSlideMaster({
+    title: LAYOUT,
+    background: { color: C.white },
+    objects: [
+      { placeholder: { options: { name: 'title', type: 'title', x: M, y: 0.3, w: W - 2 * M, h: 0.55, fontFace: FONT, fontSize: 26, bold: true, color: C.text, align: 'left', valign: 'bottom', margin: 0 }, text: '' } },
+      { placeholder: { options: { name: 'subtitle', type: 'body', x: M, y: 0.88, w: W - 2 * M, h: 0.3, fontFace: FONT, fontSize: 12, color: C.text3, align: 'left', valign: 'top', margin: 0 }, text: '' } },
+      { text: { text: `reportOS · ${cut(project.name || project.id, 70)}`, options: { x: M, y: 5.18, w: 7, h: 0.25, fontFace: FONT, fontSize: 10, color: C.text3, margin: 0, valign: 'middle' } } },
+    ],
+    slideNumber: { x: W - M - 0.6, y: 5.18, w: 0.6, h: 0.25, fontFace: FONT, fontSize: 10, color: C.text3, align: 'right', margin: 0 },
+  });
+}
+
+// ---------- overview ----------
+
+function gridFor(n) {
+  const cols = n <= 3 ? n : n === 4 ? 2 : n <= 6 ? 3 : 4;
+  return { cols, rows: Math.ceil(n / cols) };
+}
+
+// Tile: name, value + unit, "this week" (+ secondary figure), and at the bottom status + change — like the app's tiles.
+// nameRows = name lines reserved on every tile of the slide, so the values line up across the grid.
+// Tall tiles (1–3 KPIs on the slide) also list the first facts.
+function overviewCard(slide, { kpi, result: raw }, view, x, y, w, h, nameRows) {
+  const r = pickView(raw, view);
+  const hd = r?.headline;
+  slide.addShape('roundRect', { x, y, w, h, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 }, objectName: `Tile ${kpi.name}` });
+  const ix = x + 0.18;
+  const iw = w - 0.36;
+  const pillY = y + h - 0.15 - 0.27;
+  let cy = y + 0.14;
+  slide.addText(cut(kpi.name, 60), { x: ix, y: cy, w: iw, h: 0.2 * nameRows + 0.04, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
+  cy += 0.2 * nameRows + 0.06;
+  if (!r || r.status === 'error') {
+    slide.addText(!r ? 'Not calculated yet' : 'Calculation error — see the KPI slide', { x: ix, y: cy + 0.04, w: iw, h: 0.42, fontFace: FONT, fontSize: 12, color: r ? TONE.bad : C.text3, margin: 0, valign: 'top', isTextBox: true });
+    if (r) pill(slide, 'error', ix, pillY);
+    return;
+  }
+  const tall = h >= 2.2;
+  // the value gets what is left between the name and the bottom row (sub line 0.2 + gaps), at most 30 pt (40 pt on tall tiles)
+  const room = pillY - 0.06 - 0.2 - cy;
+  const valuePt = tall ? 40 : Math.max(22, Math.min(30, Math.floor((room / 1.2) * 72)));
+  const valueH = (valuePt / 72) * 1.2;
+  slide.addText(valueRuns(hd, valuePt, Math.round(valuePt * 0.45)), { x: ix, y: cy, w: iw, h: valueH, fontFace: FONT, margin: 0, valign: 'bottom', isTextBox: true, fit: 'shrink' });
+  cy += valueH + 0.02;
+  const sub = subLabel(raw, hd, view);
+  const runs = [];
+  if (sub) runs.push({ text: cut(sub, 40), options: { color: C.text3 } });
+  if (hd?.secondary) {
+    if (runs.length) runs.push({ text: ' · ', options: { color: C.text3 } });
+    runs.push({ text: String(hd.secondary.value ?? '—'), options: { bold: true, color: C.text } });
+    runs.push({ text: ` ${cut(hd.secondary.label, 32)}`, options: { color: C.text2 } });
+  }
+  if (runs.length) slide.addText(runs, { x: ix, y: cy, w: iw, h: 0.2, fontFace: FONT, fontSize: 10, margin: 0, valign: 'top', isTextBox: true });
+  cy += 0.2;
+  if (tall) {
+    cy += 0.14;
+    for (const f of (r.facts || []).slice(0, 4)) {
+      const value = cut(String(f.value ?? ''), 60);
+      const blockH = 0.17 + 0.19 * Math.min(2, lines(value, 11, iw, true));
+      if (cy + blockH > pillY - 0.1) break;
+      slide.addText([
+        { text: cut(String(f.label), 44), options: { fontSize: 10, color: C.text3, breakLine: true } },
+        { text: value, options: { fontSize: 11, bold: true, color: C.text } },
+      ], { x: ix, y: cy, w: iw, h: blockH, fontFace: FONT, margin: 0, valign: 'top', isTextBox: true });
+      cy += blockH + 0.06;
+    }
+  }
+  const pw = pill(slide, r.status || 'none', ix, pillY);
+  const d = deltaText(hd?.delta);
+  if (d && hd.delta.value != null) {
+    const short = d.text.replace(/ \((better|worse)\)$/, '').replace(/ vs .*$/, '');
+    const dw = iw - pw - 0.1;
+    if (dw > 0.5) {
+      slide.addText(short, { x: ix + pw + 0.1, y: pillY, w: dw, h: 0.27, fontFace: FONT, fontSize: 10, bold: true, color: TONE[d.tone], margin: 0, valign: 'middle', isTextBox: true });
+    }
+  }
+}
+
+function addOverview(pptx, project, items, view, generatedAt, page, pages) {
+  const slide = pptx.addSlide({ masterName: LAYOUT, sectionTitle: 'Overview' });
+  const period = deckPeriod(view, generatedAt);
+  slide.addText(`KPI overview${pages > 1 ? ` (${page}/${pages})` : ''}`, { placeholder: 'title' });
+  slide.addText(`${cut(project.name, 60)} · ${view === 'week' ? 'Weekly' : 'Monthly'} view · ${period.label} · calculated ${fmtWhen(generatedAt)}`, { placeholder: 'subtitle' });
+  const { cols, rows } = gridFor(items.length);
+  const gap = 0.25;
+  const areaH = BOTTOM - TOP;
+  const cw = Math.min(3.6, (W - 2 * M - gap * (cols - 1)) / cols);
+  const ch = Math.min(rows === 1 ? 3.0 : 2.6, (areaH - gap * (rows - 1)) / rows);
+  const x0 = M + (W - 2 * M - (cw * cols + gap * (cols - 1))) / 2;
+  const nameRows = Math.max(1, ...items.map(({ kpi }) => Math.min(2, lines(cut(kpi.name, 60), 12, cw - 0.36, true))));
+  items.forEach((it, i) => {
+    const c = i % cols;
+    const rr = Math.floor(i / cols);
+    overviewCard(slide, it, view, x0 + c * (cw + gap), TOP + rr * (ch + gap), cw, ch, nameRows);
+  });
+  slide.addNotes(items.map(({ kpi, result }) => {
+    const r = pickView(result, view);
+    if (!r) return `${kpi.name}: not calculated yet.`;
+    if (r.status === 'error') return `${kpi.name}: error — ${r.error || ''}`;
+    const hd = r.headline || {};
+    const d = deltaText(hd.delta);
+    return `${kpi.name}: ${hd.value ?? '—'}${unitText(hd.unit)} ${subLabel(result, hd, view)} — ${(STATUS_META[r.status] || STATUS_META.none).label}${d ? `; ${d.text}` : ''}.`;
+  }).join('\n'));
+}
+
+// ---------- one slide per KPI ----------
+
+function addTable(slide, table, x, y, w, maxH) {
+  const cols = (table.columns || []).slice(0, 7);
+  const rowH = 0.27;
+  const fit = Math.max(1, Math.floor(maxH / rowH) - 1);
+  const rows = (table.rows || []).slice(0, fit);
+  const head = cols.map((c) => ({ text: cut(c, 22), options: { bold: true, color: C.text2, fill: { color: C.card } } }));
+  const body = rows.map((r) => cols.map((_, i) => ({ text: cut(r[i] ?? '', 30), options: { color: C.text } })));
+  slide.addTable([head, ...body], {
+    x, y, w, colW: cols.map(() => w / cols.length), rowH, fontFace: FONT, fontSize: 10, margin: [2, 5, 2, 5], valign: 'middle',
+    border: { type: 'solid', pt: 0.75, color: C.grid }, autoPage: false,
+  });
+  return (table.rows || []).length > rows.length ? `First ${rows.length} of ${table.rows.length} rows` : null;
+}
+
+function addKpiSlide(pptx, { kpi, result: raw, conn }, view) {
+  const slide = pptx.addSlide({ masterName: LAYOUT, sectionTitle: 'KPI details' });
+  const r = pickView(raw, view);
+  const tpl = templateById(null, kpi.template);
+  slide.addText(cut(kpi.name, 46), { placeholder: 'title' });
+  const sub = [r?.period, r?.source || conn?.name].filter(Boolean).join(' · ') || tpl?.description || '';
+  slide.addText(cut(sub, 120), { placeholder: 'subtitle' });
+
+  const notes = [tpl?.description, r?.period && `Period: ${r.period}`].filter(Boolean);
+
+  if (!r || r.status === 'error') {
+    slide.addShape('roundRect', { x: M, y: TOP, w: W - 2 * M, h: 1.3, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 } });
+    if (r) pill(slide, 'error', M + 0.25, TOP + 0.25);
+    slide.addText(!r ? 'Not calculated yet — use ↻ Refresh data in reportOS, then build the slides again.' : cut(r.error || 'The calculation failed.', 300), {
+      x: M + 0.25, y: TOP + (r ? 0.62 : 0.3), w: W - 2 * M - 0.5, h: 0.55, fontFace: FONT, fontSize: 14, color: r ? TONE.bad : C.text2, margin: 0, valign: 'top', isTextBox: true,
+    });
+    slide.addNotes(notes.join('\n'));
+    return;
+  }
+
+  const hd = r.headline || {};
+  // ----- left: headline card, then facts -----
+  const LX = M;
+  const LW = 3.3;
+  const IX = LX + 0.22;
+  const IW = LW - 0.44;
+  const d = deltaText(hd.delta);
+  const dLines = d ? Math.min(2, lines(d.text, 11, IW, true)) : 0;
+  const second = hd.secondary ? `${hd.secondary.value ?? '—'} ${hd.secondary.label || ''}` : '';
+  const cardH = 0.16 + 0.27 + 0.08 + 0.62 + 0.22 + (d ? 0.19 * dLines + 0.04 : 0) + (second ? 0.22 : 0) + 0.14;
+  slide.addShape('roundRect', { x: LX, y: TOP, w: LW, h: cardH, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 }, objectName: 'Headline' });
+  let cy = TOP + 0.16;
+  pill(slide, r.status || 'none', IX, cy);
+  cy += 0.27 + 0.08;
+  slide.addText(valueRuns(hd, 40, 16), { x: IX, y: cy, w: IW, h: 0.62, fontFace: FONT, margin: 0, valign: 'bottom', isTextBox: true, fit: 'shrink' });
+  cy += 0.62;
+  slide.addText(cut(subLabel(raw, hd, view), 60), { x: IX, y: cy, w: IW, h: 0.2, fontFace: FONT, fontSize: 11, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
+  cy += 0.22;
+  if (d) {
+    slide.addText(d.text, { x: IX, y: cy, w: IW, h: 0.19 * dLines + 0.03, fontFace: FONT, fontSize: 11, bold: true, color: TONE[d.tone], margin: 0, valign: 'top', isTextBox: true });
+    cy += 0.19 * dLines + 0.04;
+  }
+  if (second) {
+    slide.addText([
+      { text: String(hd.secondary.value ?? '—'), options: { bold: true, color: C.text } },
+      { text: ` ${cut(hd.secondary.label, 40)}`, options: { color: C.text2 } },
+    ], { x: IX, y: cy, w: IW, h: 0.2, fontFace: FONT, fontSize: 11, margin: 0, valign: 'top', isTextBox: true });
+  }
+
+  // facts under the card: small grey label, bold value (1–2 lines); what doesn't fit goes into the speaker notes
+  const facts = (r.facts || []).map((f) => ({ label: String(f.label), value: String(f.value ?? '') }));
+  let fy = TOP + cardH + 0.2;
+  let shown = 0;
+  for (const f of facts) {
+    const vl = Math.min(2, lines(f.value, 12, LW, true));
+    const blockH = 0.17 + 0.2 * vl;
+    if (fy + blockH > BOTTOM + 0.05) break;
+    slide.addText([
+      { text: cut(f.label, 48), options: { fontSize: 10, color: C.text3, breakLine: true } },
+      { text: cut(f.value, 70), options: { fontSize: 12, bold: true, color: C.text } },
+    ], { x: LX, y: fy, w: LW, h: blockH, fontFace: FONT, margin: 0, valign: 'top', isTextBox: true });
+    fy += blockH + 0.08;
+    shown += 1;
+  }
+  if (shown < facts.length) {
+    notes.push(`More facts: ${facts.slice(shown).map((f) => `${f.label}: ${f.value}`).join(' · ')}`);
+  }
+
+  // ----- right: chart (or table) -----
+  const RX = LX + LW + 0.35;
+  const RW = W - M - RX;
+  const chart = kpi.chart === 'table' ? null : r.chart || r.trend?.chart;
+  const chartTitle = kpi.chart === 'table' ? '' : r.chart ? r.chart.title || '' : r.trend?.title || '';
+  const head = (text) => {
+    if (!text) return TOP;
+    slide.addText(cut(text, 90), { x: RX, y: TOP, w: RW, h: 0.26, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
+    return TOP + 0.34;
+  };
+  const spec = chart ? chartSpec(pptx, chart, { x: RX, y: TOP, w: RW, h: BOTTOM - TOP }) : null;
+  let more = null;
+  if (spec) {
+    const opts = spec[spec.length - 1];
+    more = opts._more || null;
+    delete opts._more;
+    opts.y = head(chartTitle);
+    opts.h = BOTTOM - opts.y;
+    slide.addChart(...spec);
+  } else if (r.table?.columns?.length) {
+    const ty = head(chartTitle);
+    more = addTable(slide, r.table, RX, ty, RW, BOTTOM - ty);
+  } else {
+    slide.addText('No chart for this KPI.', { x: RX, y: TOP, w: RW, h: 0.3, fontFace: FONT, fontSize: 12, color: C.text3, margin: 0, isTextBox: true });
+  }
+  if (more) notes.push(`${more} shown on the slide.`);
+
+  if (r.trend?.title && chart !== r.trend.chart) notes.push(`Trend (in reportOS): ${r.trend.title}${r.trend.note ? ` — ${r.trend.note}` : ''}`);
+  if (r.extra?.rows?.length) {
+    const ex = r.extra;
+    notes.push(`${ex.title}:\n${ex.rows.slice(0, 15).map((row) => row.map((c, i) => `${ex.columns[i]}: ${c}`).join(' · ')).join('\n')}${ex.rows.length > 15 ? `\n… ${ex.rows.length - 15} more` : ''}`);
+  }
+  (r.notes || []).forEach((n) => notes.push(n));
+  slide.addNotes(notes.join('\n\n'));
+}
+
+// ---------- deck ----------
+
+/**
+ * @param items [{ kpi, result, conn }] in slide order (result = the KPI's entry of latest.json, conn = { type, name } or null)
+ * @returns a pptxgenjs presentation — call writeFile({ fileName }) in the browser.
+ */
+export async function buildKpiDeck({ project, items, view = 'week', generatedAt = null }) {
+  const { default: PptxGenJS } = await import('pptxgenjs');
+  const pptx = new PptxGenJS();
+  pptx.layout = 'LAYOUT_16x9';
+  pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
+  pptx.author = 'reportOS';
+  pptx.title = `${project.name || project.id} — KPI slides`;
+  pptx.subject = `${view === 'week' ? 'Weekly' : 'Monthly'} KPIs, ${deckPeriod(view, generatedAt).label}`;
+  layout(pptx, project);
+
+  pptx.addSection({ title: 'Overview' });
+  const pages = Math.max(1, Math.ceil(items.length / 8));
+  const per = Math.ceil(items.length / pages) || 1;
+  for (let p = 0; p < pages; p++) addOverview(pptx, project, items.slice(p * per, (p + 1) * per), view, generatedAt, p + 1, pages);
+
+  pptx.addSection({ title: 'KPI details' });
+  items.forEach((it) => addKpiSlide(pptx, it, view));
+  return pptx;
+}
+
+const PPTX_MIME = 'application/vnd.openxmlformats-officedocument.presentationml.presentation';
+
+/**
+ * The .pptx bytes without the folder entries pptxgenjs puts into the ZIP — OneDrive / SharePoint / Teams
+ * have failed to open or co-edit files that contain them. type: 'blob' (browser) | 'nodebuffer' (tests).
+ */
+export async function packDeck(pptx, type = 'blob') {
+  const { default: JSZip } = await import('jszip');
+  const src = await JSZip.loadAsync(await pptx.write({ outputType: 'uint8array', compression: false }));
+  const out = new JSZip();
+  for (const [name, entry] of Object.entries(src.files)) {
+    if (!entry.dir) out.file(name, await entry.async('uint8array'), { createFolders: false });
+  }
+  return out.generateAsync({ type, mimeType: PPTX_MIME, compression: 'DEFLATE', compressionOptions: { level: 6 } });
+}
+
+/** Builds the deck and starts the download in the browser; resolves with the file name. */
+export async function downloadKpiDeck(args) {
+  const pptx = await buildKpiDeck(args);
+  const fileName = deckFileName(args.project, args.view, args.generatedAt);
+  const blob = await packDeck(pptx, 'blob');
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  a.style.display = 'none';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1500);
+  return fileName;
+}
