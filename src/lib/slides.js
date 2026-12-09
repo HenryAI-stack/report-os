@@ -98,7 +98,16 @@ const valFormat = (unit) => (unit === '%' ? '0"%"' : unit === 'h' || unit === 'm
 const shortCat = (c) => String(c).split(' · ')[0];
 /** Whole-number steps for small counts (no 0.5 incidents on the axis). */
 const countAxis = (max) => (max <= 6 ? { valAxisMajorUnit: 1 } : max <= 12 ? { valAxisMajorUnit: 2 } : {});
-const rowLabel = (it, groups) => cut(groups > 1 && it.group ? `${it.label} (${it.group})` : it.label, 34);
+/** Row label of a horizontal bar. With a value label (e.g. "3.2 h · P2 · Networking") its first parts are added as long as
+ *  the label stays short — a slide has no hover, and PowerPoint can't write a free text at the bar end. */
+const rowLabel = (it, groups) => {
+  let label = groups > 1 && it.group ? `${it.label} (${it.group})` : String(it.label);
+  for (const part of String(it.valueLabel || '').split(' · ').filter(Boolean)) {
+    if (label.length + 3 + part.length > 30) break;
+    label += ` · ${part}`;
+  }
+  return cut(label, 34);
+};
 const MAX_ROWS = 15;
 
 /** One chart of a KPI result → arguments for slide.addChart, or null when it can't be drawn. */
