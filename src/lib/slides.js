@@ -48,6 +48,15 @@ const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 /** Rough number of lines a text needs in a box (Calibri ≈ 0.5 em per character, a little slack). */
 const lines = (text, pt, widthIn, bold = false) => Math.max(1, Math.ceil((String(text).length * pt * (bold ? 0.54 : 0.5)) / 72 / widthIn));
 
+/** A label that fits into maxLines: as it is, else without a trailing "(…)" (e.g. the dates of "… week 49 (30 Nov–6 Dec 2026)"), else cut with …. */
+function fitLabel(text, pt, widthIn, maxLines = 1) {
+  const t = String(text || '');
+  if (lines(t, pt, widthIn) <= maxLines) return t;
+  const short = t.replace(/\s*\([^)]*\)\s*$/, '');
+  if (short !== t && lines(short, pt, widthIn) <= maxLines) return short;
+  return cut(short, Math.max(8, Math.floor((widthIn * maxLines * 72) / (pt * 0.5)) - 1));
+}
+
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
 /** Same wording as the tile: "this week" / "this month" unless the KPI names its own period. */
@@ -357,13 +366,21 @@ function overviewCard(slide, { kpi, result: raw, trend }, view, x, y, w, h, name
   const fitPt = fitValuePt(hd, valuePt, tw);
   slide.addText(valueRuns(hd, fitPt, Math.round(fitPt * 0.45)), { x: ix, y: cy, w: tw, h: valueH, fontFace: FONT, margin: 0, valign: 'bottom', isTextBox: true, fit: 'shrink' });
   cy += valueH + 0.02;
-  const sub = subLabel(raw, hd, view);
+  // one line: "this week" (or the KPI's own label) · secondary figure — shortened until it fits, never wrapped
+  const perLine = Math.floor((iw * 72) / (10 * 0.5)) - 1;
+  const secV = hd?.secondary ? String(hd.secondary.value ?? '—') : '';
+  let secL = hd?.secondary ? String(hd.secondary.label || '') : '';
+  const secLen = () => (hd?.secondary ? secV.length + 1 + secL.length + 3 : 0);
+  let sub = subLabel(raw, hd, view);
+  if (sub.length + secLen() > perLine) sub = sub.replace(/\s*\([^)]*\)\s*$/, '');
+  if (hd?.secondary && sub.length + secLen() > perLine) secL = cut(secL, Math.max(6, perLine - sub.length - secV.length - 4));
+  if (sub.length + secLen() > perLine) sub = cut(sub, Math.max(8, perLine - secLen()));
   const runs = [];
-  if (sub) runs.push({ text: cut(sub, 40), options: { color: C.text3 } });
+  if (sub) runs.push({ text: sub, options: { color: C.text3 } });
   if (hd?.secondary) {
     if (runs.length) runs.push({ text: ' · ', options: { color: C.text3 } });
-    runs.push({ text: String(hd.secondary.value ?? '—'), options: { bold: true, color: C.text } });
-    runs.push({ text: ` ${cut(hd.secondary.label, 32)}`, options: { color: C.text2 } });
+    runs.push({ text: secV, options: { bold: true, color: C.text } });
+    runs.push({ text: ` ${secL}`, options: { color: C.text2 } });
   }
   if (runs.length) slide.addText(runs, { x: ix, y: cy, w: iw, h: 0.2, fontFace: FONT, fontSize: 10, margin: 0, valign: 'top', isTextBox: true });
   cy += 0.2;
@@ -467,11 +484,14 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
   const IW = LW - 0.44;
   const d = deltaText(hd.delta);
   const dLines = d ? Math.min(2, lines(d.text, 11, IW, true)) : 0;
+  const subText = fitLabel(subLabel(raw, hd, view), 11, IW, 2);
+  const sLines = subText ? Math.min(2, lines(subText, 11, IW)) : 0;
   const second = hd.secondary ? `${hd.secondary.value ?? '—'} ${hd.secondary.label || ''}` : '';
+  const secLines = second ? Math.min(2, lines(second, 11, IW)) : 0;
   const gauge = trend && !trend.missing;
   const tNote = trendNote(trend, base);
   const tLines = tNote ? Math.min(2, lines(`Trend: ${tNote}`, 10, IW)) : 0;
-  const cardH = 0.16 + 0.27 + 0.08 + 0.62 + 0.22 + (d ? 0.19 * dLines + 0.04 : 0) + (second ? 0.22 : 0) + (tLines ? 0.17 * tLines + 0.06 : 0) + 0.14;
+  const cardH = 0.16 + 0.27 + 0.08 + 0.62 + (sLines ? 0.19 * sLines + 0.04 : 0) + (d ? 0.19 * dLines + 0.04 : 0) + (secLines ? 0.19 * secLines + 0.04 : 0) + (tLines ? 0.17 * tLines + 0.06 : 0) + 0.14;
   slide.addShape('roundRect', { x: LX, y: TOP, w: LW, h: cardH, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 }, objectName: 'Headline' });
   // barometer at the top right of the card (dial, change, verdict); the value makes room for it
   const GW = 1.0;
@@ -492,8 +512,10 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
   const vPt = fitValuePt(hd, 40, VW, 22);
   slide.addText(valueRuns(hd, vPt, Math.round(Math.min(16, vPt * 0.42))), { x: IX, y: cy, w: VW, h: 0.62, fontFace: FONT, margin: 0, valign: 'bottom', isTextBox: true, fit: 'shrink' });
   cy += 0.62;
-  slide.addText(cut(subLabel(raw, hd, view), 60), { x: IX, y: cy, w: IW, h: 0.2, fontFace: FONT, fontSize: 11, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
-  cy += 0.22;
+  if (sLines) {
+    slide.addText(subText, { x: IX, y: cy, w: IW, h: 0.19 * sLines + 0.03, fontFace: FONT, fontSize: 11, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
+    cy += 0.19 * sLines + 0.04;
+  }
   if (d) {
     slide.addText(d.text, { x: IX, y: cy, w: IW, h: 0.19 * dLines + 0.03, fontFace: FONT, fontSize: 11, bold: true, color: TONE[d.tone], margin: 0, valign: 'top', isTextBox: true });
     cy += 0.19 * dLines + 0.04;
@@ -502,8 +524,8 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
     slide.addText([
       { text: String(hd.secondary.value ?? '—'), options: { bold: true, color: C.text } },
       { text: ` ${cut(hd.secondary.label, 40)}`, options: { color: C.text2 } },
-    ], { x: IX, y: cy, w: IW, h: 0.2, fontFace: FONT, fontSize: 11, margin: 0, valign: 'top', isTextBox: true });
-    cy += 0.22;
+    ], { x: IX, y: cy, w: IW, h: 0.19 * secLines + 0.03, fontFace: FONT, fontSize: 11, margin: 0, valign: 'top', isTextBox: true });
+    cy += 0.19 * secLines + 0.04;
   }
   if (tNote) {
     slide.addText([
