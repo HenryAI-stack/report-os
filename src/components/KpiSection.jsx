@@ -71,6 +71,85 @@ function SplitRow({ split, full = false }) {
   );
 }
 
+// ---------- OPS center links (year counters): place people by name in an OPS center ----------
+const nameKey = (n) => String(n || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z ,]/g, ' ').replace(/\s+/g, ' ').trim()
+  .replace(/^([^,]+),\s*(.+)$/, '$2 $1');
+function OpsLinks({ linking, links, onSave }) {
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState('');
+  const [center, setCenter] = useState('');
+  const centers = linking.centers || [];
+  const centerOf = (v) => centers.find((c) => [c.id, c.label, c.flag].some((x) => x && String(x).toLowerCase() === String(v || '').toLowerCase()));
+  const linked = new Set(links.map((l) => nameKey(l.name)));
+  const applied = new Set((linking.links || []).map((l) => `${nameKey(l.name)}|${l.center}`));
+  const pending = links.some((l) => !applied.has(`${nameKey(l.name)}|${centerOf(l.center)?.id}`)) || (linking.links || []).length !== links.length;
+  const unmatched = (linking.unmatched || []).filter((u) => !u.name || !linked.has(nameKey(u.name)));
+  const save = async (next, msg) => {
+    setBusy(true);
+    try { await onSave(next, msg); } finally { setBusy(false); }
+  };
+  const add = (n, c) => {
+    const nm = String(n || '').trim();
+    if (!nm || !c) return;
+    const label = centerOf(c)?.label || c;
+    save([...links.filter((l) => nameKey(l.name) !== nameKey(nm)), { name: nm, center: c }], `${nm} → ${label} — recounting`);
+  };
+  const Flag = ({ c }) => (c?.flag ? <img className="kpi-flag" src={flagSrc(c.flag)} alt="" width="20" height="15" loading="lazy" /> : null);
+  return (
+    <div className="kpi-links">
+      <h4>OPS center links</h4>
+      <p className="muted small">People who aren’t in PeopleOS can be placed in an OPS center by the name ServiceNow shows. A link wins over PeopleOS and counts for both year counters{linking.linkedCount ? ` — ${linking.linkedCount} counted through a link here` : ''}.</p>
+      {unmatched.length > 0 && (
+        <div className="links-block">
+          <div className="small links-sub">Not matched — who decided</div>
+          <ul className="links-rows">
+            {unmatched.map((u) => (
+              <li key={u.name || '—'}>
+                <span className="links-name">{u.name || <span className="muted">no name in ServiceNow</span>}</span>
+                <span className="muted small links-count">{u.count}×</span>
+                {u.name && (
+                  <select className="input sm" value="" disabled={busy} aria-label={`Link ${u.name} to an OPS center`} onChange={(e) => add(u.name, e.target.value)}>
+                    <option value="">Link to…</option>
+                    {centers.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {links.length > 0 && (
+        <div className="links-block">
+          <div className="small links-sub">Links</div>
+          <ul className="links-rows">
+            {links.map((l) => {
+              const c = centerOf(l.center);
+              return (
+                <li key={l.name}>
+                  <span className="links-name">{l.name}</span>
+                  <span className="links-center"><Flag c={c} />{c?.label || `${l.center} (unknown center)`}</span>
+                  <button className="btn ghost sm danger-text" disabled={busy} aria-label={`Remove the link for ${l.name}`}
+                    onClick={() => save(links.filter((x) => x !== l), `Link for ${l.name} removed — recounting`)}>Remove</button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      <form className="links-add" onSubmit={(e) => { e.preventDefault(); add(name, center); setName(''); setCenter(''); }}>
+        <input className="input sm" placeholder="Name as in ServiceNow" value={name} onChange={(e) => setName(e.target.value)} disabled={busy} aria-label="Name" />
+        <select className="input sm" value={center} onChange={(e) => setCenter(e.target.value)} disabled={busy} aria-label="OPS center">
+          <option value="">OPS center…</option>
+          {centers.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+        </select>
+        <button className="btn sm" type="submit" disabled={busy || !name.trim() || !center}>Add link</button>
+      </form>
+      {busy ? <p className="small muted"><span className="spinner sm" /> Saving…</p>
+        : pending && <p className="small notice warn">Links changed since the last calculation — the counts update with the next one (↻ Refresh data).</p>}
+    </div>
+  );
+}
+
 function StarButton({ kpi, on, onToggle, className = '' }) {
   return (
     <button
@@ -199,6 +278,12 @@ export default function KpiSection({ project, api }) {
       if (alive.current) setRun({ error: e.message, runUrl: e.runUrl });
     }
   }, [api]);
+
+  // OPS center links (project field, used by the year counters): save, then recount
+  const saveLinks = useCallback(async (links, msg) => {
+    const p = await api.save({ ...latest.current, opsLinks: links }, msg);
+    if (p) refresh(p);
+  }, [api, refresh]);
 
   // Manual order: shown immediately, saved to the project file (same order on every device).
   const [localOrder, setLocalOrder] = useState(null);
@@ -336,6 +421,8 @@ export default function KpiSection({ project, api }) {
                     onToggle={() => toggle(k.id)}
                     onEdit={() => setModal(k)}
                     onRemove={() => setRemoving(k)}
+                    opsLinks={project.opsLinks || []}
+                    onSaveLinks={saveLinks}
                   />
                 ))}
               </div>
@@ -474,7 +561,7 @@ function KpiCard(props) {
   return <KpiFull {...props} />;
 }
 
-function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip, starred, onStar }) {
+function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, onEdit, onRemove, grip, starred, onStar, opsLinks, onSaveLinks }) {
   const result = pickView(raw, view);
   const [showTable, setShowTable] = useState(kpi.chart === 'table');
   const tpl = templateById(null, kpi.template);
@@ -539,6 +626,8 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               </div>
             )}
           </div>
+
+          {result.linking && onSaveLinks && <OpsLinks linking={result.linking} links={opsLinks || []} onSave={onSaveLinks} />}
 
           {result.trend && (
             <div className="kpi-trend">

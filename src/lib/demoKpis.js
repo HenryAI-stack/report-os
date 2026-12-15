@@ -242,7 +242,15 @@ snDemo['sn-mi-overview'] =() => ({ status: 'info', headline: { value: 14, unit: 
   table: { columns: ['Number', 'Priority', 'Service', 'Time to resolve'], rows: [['INC0000104', 'P2', 'Networking', '3.2 h']] }, notes: ['Demo data.'], period: 'November 2026' });
 
 // year counter by OPS center (counting from 1 Sep of the current year, like the 24/7 project's first year)
-snDemo['sn-mi-year'] = () => {
+// demo "OPS center links": invented names only; links of the demo project move them out of "Not matched"
+const DEMO_UNMATCHED = [{ name: 'Jordan Demo', count: 1 }, { name: 'Sam Sample', count: 1 }];
+const demoLinking = (project) => {
+  const centers = [{ id: 'Bangalore', label: 'India', flag: 'in' }, { id: 'Warsaw', label: 'Poland', flag: 'pl' }, { id: 'Mexico City', label: 'Mexico', flag: 'mx' }];
+  const links = (project?.opsLinks || []).map((l) => ({ name: l.name, center: centers.find((c) => [c.id, c.label, c.flag].some((x) => x.toLowerCase() === String(l.center).toLowerCase()))?.id })).filter((l) => l.center);
+  const linked = new Set(links.map((l) => l.name.toLowerCase()));
+  return { centers, links, linkedCount: DEMO_UNMATCHED.filter((u) => linked.has(u.name.toLowerCase())).length, unmatched: DEMO_UNMATCHED.filter((u) => !linked.has(u.name.toLowerCase())) };
+};
+snDemo['sn-mi-year'] = (o, project) => {
   const y = new Date().getFullYear();
   const split = [{ key: 'IN', label: 'India', center: 'Bangalore', value: 11, flag: 'in' }, { key: 'PL', label: 'Poland', center: 'Warsaw', value: 6, flag: 'pl' }, { key: 'MX', label: 'Mexico', center: 'Mexico City', value: 4, flag: 'mx' }, { key: 'none', label: 'Not matched', value: 2, flag: null }];
   const months = ['Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => ({ label: `${m} ${y}`, values: { Bangalore: [3, 4, 2, 2][i], Warsaw: [1, 2, 2, 1][i], 'Mexico City': [1, 1, 1, 1][i], none: [0, 1, 1, 0][i] }, total: [5, 8, 6, 4][i] }));
@@ -255,13 +263,13 @@ snDemo['sn-mi-year'] = () => {
     chart: { kind: 'columns', unit: 'Major Incidents', keys, items: months },
     table: { columns: ['Month', ...keys.map((k) => k.label), 'Total'], rows: months.map((m) => [m.label, ...keys.map((k) => m.values[k.key]), m.total]) },
     pie: { kind: 'pie', title: `Share by OPS center since 1 Sep ${y}`, unit: 'Major Incidents', items: keys.map((k, i) => ({ key: k.key, label: k.label, color: k.color, value: split[i].value })) },
-    notes: ['Demo data.'], period: `1 Sep ${y} – 31 Dec ${y}`,
+    notes: ['Demo data.'], period: `1 Sep ${y} – 31 Dec ${y}`, linking: demoLinking(project),
   };
 };
 
 // rejected candidates per OPS center: the year counter with other demo numbers
-snDemo['sn-mi-rejected-year'] = () => {
-  const r = snDemo['sn-mi-year']();
+snDemo['sn-mi-rejected-year'] = (o, project) => {
+  const r = snDemo['sn-mi-year'](o, project);
   const vals = { IN: 9, PL: 12, MX: 7, none: 3 };
   const split = r.headline.split.map((x) => ({ ...x, value: vals[x.key] }));
   return { ...r, headline: { ...r.headline, value: 31, unit: 'rejected', split }, pie: { ...r.pie, unit: 'rejected candidates', items: r.pie.items.map((x, i) => ({ ...x, value: split[i].value })) }, facts: [{ label: 'India (Bangalore)', value: '9 (29%)' }, { label: 'Poland (Warsaw)', value: '12 (39%)' }, { label: 'Mexico (Mexico City)', value: '7 (23%)' }, { label: 'Not matched to an OPS center', value: '3 (10%)' }, ...r.facts.slice(-1)] };
@@ -276,7 +284,7 @@ export function demoSnapshot(project, requestId) {
       const fn = FNS[k.template];
       const base = { id: k.id, name: k.name, template: k.template, apiId: k.apiId, chart: k.chart, options: k.options };
       if (!fn) return { ...base, status: 'error', error: 'Unknown template (demo)' };
-      const r = fn(k.options || {});
+      const r = fn(k.options || {}, project);
       // KPIs with their own period (year counter): the same in both views, as the job writes them
       if (r.range) return { ...base, views: { week: r, month: structuredClone(r) }, source: `${(project.apis || []).find((a) => a.id === k.apiId)?.name || 'Demo'} (demo)` };
       const week = { ...r, headline: { ...r.headline, label: `this week (demo)`, delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous week' } } };
