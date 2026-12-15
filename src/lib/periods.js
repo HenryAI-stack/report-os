@@ -23,10 +23,18 @@ export const isRunning = (r) => !!r?.through && r.through < r.to;
 /**
  * "Week 51 · 14–20 Dec 2026", "Week 51 · 14–15 Dec 2026 (so far)", "December 2026 · 1–31 Dec",
  * "December 2026 · 1–15 Dec (so far)", "Last 8 weeks · 26 Oct – 15 Dec 2026 (so far)".
+ * short = for tight spaces: "Week 51 · 14–20 Dec", "Week 51 · 14–15 Dec, so far", "Dec 2026 · 1–31", "Dec 2026 · 1–15, so far".
  */
-export function periodText(r) {
+export function periodText(r, { short = false } = {}) {
   if (!r?.from || !r?.to) return '';
   const end = lastDay(r);
+  if (short) {
+    const sf = isRunning(r) ? ', so far' : '';
+    const noYear = (t) => t.replace(/ \d{4}(?= –|$)/g, '');
+    if (r.count) return `Last ${r.count} ${r.kind}s · ${noYear(dateSpan(r.from, end))}${sf}`;
+    if (r.kind === 'week') return `Week ${r.week} · ${noYear(dateSpan(r.from, end))}${sf}`;
+    return `${m(r.from)} ${y(r.from)} · ${d(r.from)}–${d(end)}${sf}`;
+  }
   const sofar = isRunning(r) ? ' (so far)' : '';
   if (r.count) return `Last ${r.count} ${r.kind}s · ${dateSpan(r.from, end)}${sofar}`;
   if (r.kind === 'week') return `Week ${r.week} · ${dateSpan(r.from, end)}${sofar}`;

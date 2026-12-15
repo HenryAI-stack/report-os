@@ -331,6 +331,31 @@ export async function removeSavedSnapshot(project, id) {
   return loadSavedSnapshots(project);
 }
 
+// ---- slide design (config/slides-design.json: background graphics drawn on every slide, e.g. the UL Solutions template) ----
+// Private and encrypted like all data — the code repo is public and the template is internal. lib/slides.js layout().
+const DESIGN_FILE = 'config/slides-design.json';
+let memoryDesign = null;
+
+/** The slide design, or null when none is set. */
+export async function loadSlidesDesign() {
+  if (useMemory()) return memoryDesign && structuredClone(memoryDesign);
+  try {
+    return (await gh.readJson(DESIGN_FILE)).data;
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+/** Stores (or with null removes) the slide design. */
+export async function saveSlidesDesign(design) {
+  if (useMemory()) { memoryDesign = design && structuredClone(design); return; }
+  let sha;
+  try { sha = (await gh.readJson(DESIGN_FILE)).sha; } catch (e) { if (e.status !== 404) throw e; }
+  if (!design) { if (sha) await gh.deleteFile(DESIGN_FILE, sha, 'Remove slide design'); return; }
+  await gh.writeJson(DESIGN_FILE, design, sha, `Slide design: ${design.name || 'custom'}`, { compact: true });
+}
+
 // ---- report times (GitHub schedule in collect.yml) ----
 const COLLECT_FILE = '.github/workflows/collect.yml';
 let memoryTimes = ['07:03'];

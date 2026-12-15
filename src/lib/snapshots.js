@@ -138,6 +138,8 @@ export function demoWeekResults(latest, snap) {
         const x = c.views?.[v];
         const s = vals.get(r.id)?.[v];
         if (x?.headline && s && typeof s.value === 'number') { x.headline.value = s.value; x.status = s.status; }
+        // the snapshot's week, as the job writes it for a week computed as of its Sunday
+        if (v === 'week' && x?.range && snap.period) x.range = { ...x.range, from: snap.period.from, to: snap.period.to, week: snap.period.week, through: snap.period.to };
       }
       return c;
     }),

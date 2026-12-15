@@ -780,6 +780,7 @@ span.kpi-star { cursor: inherit; }
 .slides-save .slides-run { margin: 0; color: inherit; }
 .slides-save .error-text { flex-basis: 100%; }
 .slides-src { margin: -6px 0 14px; }
+.slides-design { margin: -4px 0 14px; }
 .slides-trend-val { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .slides-trend-val.trend-good { color: var(--good); }
 .slides-trend-val.trend-bad { color: var(--bad); }

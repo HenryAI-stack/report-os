@@ -11,8 +11,11 @@ import { periodText } from './periods.js';
 const W = 10; // LAYOUT_16x9: 10 × 5.625 in
 const M = 0.5;
 const FONT = 'Calibri';
-const TOP = 1.35; // content starts below title + subtitle
-const BOTTOM = 5.0; // content ends above the footer
+// content area: below title + subtitle, above the footer — set per deck in buildKpiDeck (a slide design moves them)
+let TOP = 1.35;
+let BOTTOM = 5.0;
+const PLAIN_AREA = { top: 1.35, bottom: 5.0 };
+const PANEL_TRANSPARENCY = 0; // white panel behind the chart when a slide design is used
 const LAYOUT = 'REPORTOS_KPI';
 
 const C = {
@@ -344,16 +347,59 @@ function barometer(slide, cx, cy, r, t, name) {
 
 const trendNote = (t, base) => (!t || !base ? '' : t.missing ? (base.previous ? `no value for the ${t.vs} to compare` : `no value in ${t.vs} to compare`) : `${t.full} vs ${t.vs} — ${t.word}`);
 
-function layout(pptx, project) {
+/**
+ * The slide layout every slide uses. Plain: white, title + subtitle, footer "reportOS · <project>", slide number.
+ * With a slide design (report-os-data config/slides-design.json, e.g. the UL Solutions template): its shapes (line,
+ * logo, swoosh) drawn on the layout behind the content — so every slide carries them and they can't be moved by
+ * accident — title under the line as in the template, its slide number and date line ("15/12/2026 | Week 50").
+ * The design's positions are in inches of its own slide (13.333 in wide) and scaled to this 10 in one (same 16:9).
+ */
+function layout(pptx, project, design = null, dateLine = '') {
+  if (!design) {
+    TOP = PLAIN_AREA.top;
+    BOTTOM = PLAIN_AREA.bottom;
+    pptx.defineSlideMaster({
+      title: LAYOUT,
+      background: { color: C.white },
+      objects: [
+        { placeholder: { options: { name: 'title', type: 'title', x: M, y: 0.3, w: W - 2 * M, h: 0.55, fontFace: FONT, fontSize: 26, bold: true, color: C.text, align: 'left', valign: 'bottom', margin: 0 }, text: '' } },
+        { placeholder: { options: { name: 'subtitle', type: 'body', x: M, y: 0.88, w: W - 2 * M, h: 0.3, fontFace: FONT, fontSize: 12, color: C.text3, align: 'left', valign: 'top', margin: 0 }, text: '' } },
+        { text: { text: `reportOS · ${cut(project.name || project.id, 70)}`, options: { x: M, y: 5.18, w: 7, h: 0.25, fontFace: FONT, fontSize: 10, color: C.text3, margin: 0, valign: 'middle' } } },
+      ],
+      slideNumber: { x: W - M - 0.6, y: 5.18, w: 0.6, h: 0.25, fontFace: FONT, fontSize: 10, color: C.text3, align: 'right', margin: 0 },
+    });
+    return;
+  }
+  const k = W / (design.slide?.w || 13.3333);
+  const at = (o) => ({ x: o.x * k, y: o.y * k, w: o.w * k, h: (o.h || 0) * k });
+  const objects = (design.shapes || []).map((sh) => {
+    if (sh.kind === 'line') return { line: { ...at(sh), h: 0, line: { color: sh.color || C.text, width: sh.pt || 1 } } };
+    if (sh.kind === 'image' && sh.svg) return { image: { ...at(sh), data: `data:image/svg+xml;base64,${sh.svg}` /* data: prefix: pptxgenjs draws the PNG fallback from it in the browser */, altText: sh.name || '' } };
+    if (sh.kind === 'image' && sh.png) return { image: { ...at(sh), data: `image/png;base64,${sh.png}`, altText: sh.name || '' } };
+    return null;
+  }).filter(Boolean);
+  const t = design.title || { x: 0.6, y: 0.8, w: 6 };
+  const tx = t.x * k;
+  const ty = t.y * k;
+  const tPt = Math.round((t.pt || 32) * k);
+  const tH = (tPt / 72) * 1.25;
+  const tw = W - tx - M;
+  const sn = design.slideNumber ? at(design.slideNumber) : { x: W - M - 0.6, y: 5.18, w: 0.6, h: 0.25 };
+  const dl = design.dateLine ? at(design.dateLine) : null;
+  // content: below the subtitle, above the lowest top edge of the footer things (logo, slide number, date line)
+  TOP = ty + tH + 0.04 + 0.28 + 0.14;
+  const footTop = Math.min(sn.y, ...(dl ? [dl.y] : []), ...(design.shapes || []).filter((sh) => sh.kind === 'image' && sh.y * k > PLAIN_AREA.bottom - 0.2 && sh.x * k < 2).map((sh) => sh.y * k));
+  BOTTOM = Math.min(PLAIN_AREA.bottom + 0.05, footTop - 0.12);
   pptx.defineSlideMaster({
     title: LAYOUT,
     background: { color: C.white },
     objects: [
-      { placeholder: { options: { name: 'title', type: 'title', x: M, y: 0.3, w: W - 2 * M, h: 0.55, fontFace: FONT, fontSize: 26, bold: true, color: C.text, align: 'left', valign: 'bottom', margin: 0 }, text: '' } },
-      { placeholder: { options: { name: 'subtitle', type: 'body', x: M, y: 0.88, w: W - 2 * M, h: 0.3, fontFace: FONT, fontSize: 12, color: C.text3, align: 'left', valign: 'top', margin: 0 }, text: '' } },
-      { text: { text: `reportOS · ${cut(project.name || project.id, 70)}`, options: { x: M, y: 5.18, w: 7, h: 0.25, fontFace: FONT, fontSize: 10, color: C.text3, margin: 0, valign: 'middle' } } },
+      ...objects,
+      { placeholder: { options: { name: 'title', type: 'title', x: tx, y: ty, w: tw, h: tH, fontFace: FONT, fontSize: tPt, bold: true, color: t.color || '000000', align: 'left', valign: 'top', margin: 0 }, text: '' } },
+      { placeholder: { options: { name: 'subtitle', type: 'body', x: tx, y: ty + tH + 0.04, w: tw, h: 0.28, fontFace: FONT, fontSize: 11, color: C.text3, align: 'left', valign: 'top', margin: 0 }, text: '' } },
+      ...(dl && dateLine ? [{ text: { text: dateLine, options: { ...dl, w: Math.max(dl.w, W - dl.x - 0.1), fontFace: FONT, fontSize: Math.max(7, Math.round((design.dateLine.pt || 8) * k)), italic: !!design.dateLine.italic, color: design.dateLine.color || C.text, margin: 0, valign: 'top' } } }] : []),
     ],
-    slideNumber: { x: W - M - 0.6, y: 5.18, w: 0.6, h: 0.25, fontFace: FONT, fontSize: 10, color: C.text3, align: 'right', margin: 0 },
+    slideNumber: { ...sn, fontFace: FONT, fontSize: Math.max(8, Math.round((design.slideNumber?.pt || 12) * k)), color: design.slideNumber?.color || C.text3, align: 'right', margin: 0 },
   });
 }
 
@@ -412,6 +458,7 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
   let secL = hd?.secondary ? String(hd.secondary.label || '') : '';
   const secLen = () => (hd?.secondary ? secV.length + 1 + secL.length + 3 : 0);
   let sub = subLabel(raw, hd, view, week?.week, r.range);
+  if (r.range && sub.length + secLen() > perLine) sub = periodText(r.range, { short: true });
   if (sub.length + secLen() > perLine) sub = sub.replace(/\s*\([^)]*\)\s*$/, '');
   if (hd?.secondary && sub.length + secLen() > perLine) secL = cut(secL, Math.max(6, perLine - sub.length - secV.length - 4));
   if (sub.length + secLen() > perLine) sub = cut(sub, Math.max(8, perLine - secLen()));
@@ -613,6 +660,10 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
     slide.addText(t, { x: RX, y: TOP, w: RW, h: 0.2 * n + 0.06, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
     return TOP + 0.2 * n + 0.14;
   };
+  // with a slide design the chart sits on a white panel, so the design's graphics (e.g. the swoosh) don't run through it
+  if (deck.design) {
+    slide.addShape('roundRect', { x: RX - 0.15, y: TOP - 0.08, w: RW + 0.3, h: BOTTOM - TOP + 0.16, rectRadius: 0.1, fill: { color: C.white, transparency: PANEL_TRANSPARENCY }, line: { color: C.grid, width: 0.75 }, objectName: 'Chart panel' });
+  }
   const spec = chart ? chartSpec(pptx, chart, { x: RX, y: TOP, w: RW, h: BOTTOM - TOP }) : null;
   let more = null;
   if (spec) {
@@ -654,15 +705,16 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
  *   name name that week ("in week 50"); null = live values (latest.json)
  * @param trendBase a saved snapshot (index entry), or PREVIOUS (each KPI against its own previous week) → a trend
  *   barometer on every tile and KPI slide; null = none
+ * @param design slide design (report-os-data config/slides-design.json) drawn on every slide; null = plain white
  * @returns a pptxgenjs presentation — call writeFile({ fileName }) in the browser.
  */
-export async function buildKpiDeck({ project, items: plain, view = 'week', generatedAt = null, trendBase = null, week = null }) {
+export async function buildKpiDeck({ project, items: plain, view = 'week', generatedAt = null, trendBase = null, week = null, design = null }) {
   if (week) view = 'week';
   const items = plain.map((it) => {
     const result = forWeek(it.result, week?.week);
     return { ...it, result, trend: trendOf(it.kpi.id, view, result, trendBase) };
   });
-  const deck = { view, generatedAt, base: trendBase, week };
+  const deck = { view, generatedAt, base: trendBase, week, design };
   const { default: PptxGenJS } = await import('pptxgenjs');
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
@@ -670,7 +722,11 @@ export async function buildKpiDeck({ project, items: plain, view = 'week', gener
   pptx.author = 'reportOS';
   pptx.title = `${project.name || project.id} — KPI slides`;
   pptx.subject = `${view === 'week' ? 'Weekly' : 'Monthly'} KPIs, ${deckPeriod(view, generatedAt, week).label}`;
-  layout(pptx, project);
+  // date line of the design, as on the template slide: "15/12/2026 | Week 50"
+  const today = new Date();
+  const dd = (n) => String(n).padStart(2, '0');
+  const dateLine = `${dd(today.getDate())}/${dd(today.getMonth() + 1)}/${today.getFullYear()} | ${deckPeriod(view, generatedAt, week).label.split(' · ')[0]}`;
+  layout(pptx, project, design, dateLine);
 
   pptx.addSection({ title: 'Overview' });
   const pages = Math.max(1, Math.ceil(items.length / overviewPerSlide(!!trendBase)));

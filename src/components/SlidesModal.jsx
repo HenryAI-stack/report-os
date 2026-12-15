@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Modal } from './ui.jsx';
 import { STATUS_META } from '../lib/kpis.js';
-import { loadSavedSnapshots, loadSnapshotResults, runWeekSnapshot } from '../lib/store.js';
+import { loadSavedSnapshots, loadSlidesDesign, loadSnapshotResults, runWeekSnapshot } from '../lib/store.js';
 import { finishedWeek, isWeekSnapshot } from '../lib/snapshots.js';
 import { downloadKpiDeck, forWeek, overviewPerSlide, PREVIOUS, trendOf } from '../lib/slides.js';
 
@@ -38,6 +38,16 @@ export default function SlidesModal({ project, items: liveItems, latest, view: i
   const [baseId, setBaseId] = useState(PREVIOUS.id); // PREVIOUS.id | snapshot id | '' = no barometer
   const [results, setResults] = useState({}); // snapshot id → { status: 'loading' | 'ok' | 'none' | 'error', data, error }
   const [run, setRun] = useState(null); // saving last week's snapshot: { state, error }
+  // slide design drawn on every slide (report-os-data config/slides-design.json); undefined = loading, null = none
+  const [design, setDesign] = useState(undefined);
+  const [designErr, setDesignErr] = useState('');
+  useEffect(() => {
+    let cancel = false;
+    loadSlidesDesign()
+      .then((d) => !cancel && setDesign(d))
+      .catch((e) => { if (!cancel) { setDesign(null); setDesignErr(e.message); } });
+    return () => { cancel = true; };
+  }, []);
 
   const loadSnaps = () => loadSavedSnapshots(project).then((l) => { setSnaps(l); return l; });
   useEffect(() => {
@@ -80,7 +90,7 @@ export default function SlidesModal({ project, items: liveItems, latest, view: i
   const shown = useMemo(() => items.map((it) => ({ ...it, result: forWeek(it.result, week?.week) })), [items, week]);
   const trends = useMemo(() => new Map(shown.map((it) => [it.kpi.id, trendOf(it.kpi.id, view, it.result, base)])), [shown, view, base]);
   const ovSlides = Math.ceil(items.length / overviewPerSlide(!!base));
-  const ready = snaps !== null && sourceId !== null && (!source || res?.status === 'ok');
+  const ready = snaps !== null && sourceId !== null && design !== undefined && (!source || res?.status === 'ok');
 
   const saveLastWeek = async () => {
     setRun({ state: 'dispatching' });
@@ -100,7 +110,7 @@ export default function SlidesModal({ project, items: liveItems, latest, view: i
     setErr('');
     setBusy(true);
     try {
-      const fileName = await downloadKpiDeck({ project, items, view, generatedAt, trendBase: base, week });
+      const fileName = await downloadKpiDeck({ project, items, view, generatedAt, trendBase: base, week, design });
       api.toast(`Slides downloaded — ${fileName}`);
       onClose();
     } catch (e) {
@@ -201,6 +211,12 @@ export default function SlidesModal({ project, items: liveItems, latest, view: i
         </select>
       </label>
       {snapErr && <p className="error-text small">Snapshots couldn’t be loaded: {snapErr}</p>}
+      <p className="muted small slides-design">
+        {design === undefined ? 'Loading the slide design…'
+          : design ? <>Design: <strong>{design.name}</strong> template on every slide</>
+          : designErr ? <span className="error-text">The slide design couldn’t be loaded ({designErr}) — the slides would be plain.</span>
+          : 'Design: plain (no slide design set)'}
+      </p>
 
       <ol className="slides-list">
         <li className="slides-row is-overview">
