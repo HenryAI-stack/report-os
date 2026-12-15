@@ -397,7 +397,6 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
       <button className="kpi-tile-btn" onClick={onToggle} aria-expanded="false" aria-label={`${kpi.name}${conn ? ` (${conn.name})` : ''}${starred ? ', starred' : ''}: ${h ? `${fmtValue(h)}${fmtUnit(h)}` : 'not calculated'}${h?.secondary ? `, ${fmtValue(h.secondary)} ${h.secondary.label}` : ''}${st ? `, ${st.label}` : ''}. Show details`}>
         <span className="kpi-tile-top">
           <span className="kpi-tile-name"><ConnLogo conn={conn} />{kpi.name}</span>
-          <span className="kpi-chevron" aria-hidden="true">▾</span>
         </span>
         {!result ? (
           <span className="muted small">{loading ? 'Loading…' : 'Not calculated yet'}</span>
