@@ -434,7 +434,8 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
     // against the previous week the change is already in the bottom row, so the dial is captioned with the verdict
     const cap = cut(base?.previous ? trend.word : trend.short, 12);
     // a little wider than the dial (up to the name's right edge), so "improvement" / "much worse" stay on one line
-    slide.addText(cap, { x: gcx - TILE_GAUGE / 2 - 0.08, y: gcy + 0.06, w: TILE_GAUGE + 0.16, h: 0.2, fontFace: FONT, fontSize: cap.length > 8 ? 9 : 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
+    // smaller for the long words and never wrapped, so "improvement" / "much worse" stay one word on one line
+    slide.addText(cap, { x: gcx - TILE_GAUGE / 2 - 0.08, y: gcy + 0.06, w: TILE_GAUGE + 0.16, h: 0.2, fontFace: FONT, fontSize: cap.length > 8 ? 8 : 9, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', wrap: false, isTextBox: true, objectName: `${kpi.name} · trend change` });
   }
   let cy = y + 0.14;
   slide.addText(cut(kpi.name, 60), { x: ix, y: cy, w: tw, h: 0.2 * nameRows + 0.04, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
@@ -598,9 +599,9 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
     const gcy = TOP + 0.16 + r;
     barometer(slide, gcx, gcy, r, trend, kpi.name);
     slide.addText([
-      { text: cut(trend.short, 14), options: { fontSize: 11, bold: true, color: TREND_TONE[trend.tone] || C.text2, breakLine: true } },
-      { text: trend.word, options: { fontSize: 10, color: TREND_TONE[trend.tone] || C.text2 } },
-    ], { x: gcx - GW / 2 - 0.05, y: gcy + 0.05, w: GW + 0.1, h: 0.4, fontFace: FONT, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
+      { text: cut(trend.short, 14), options: { fontSize: 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, breakLine: true } },
+      { text: trend.word, options: { fontSize: 9, color: TREND_TONE[trend.tone] || C.text2 } },
+    ], { x: gcx - GW / 2 - 0.05, y: gcy + 0.05, w: GW + 0.1, h: 0.4, fontFace: FONT, align: 'center', margin: 0, valign: 'top', wrap: false, isTextBox: true, objectName: `${kpi.name} · trend change` });
   }
   const VW = gauge ? IW - GW - 0.06 : IW;
   let cy = TOP + 0.16;
