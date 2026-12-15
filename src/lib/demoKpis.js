@@ -258,6 +258,14 @@ snDemo['sn-mi-year'] = () => {
   };
 };
 
+// rejected candidates per OPS center: the year counter with other demo numbers
+snDemo['sn-mi-rejected-year'] = () => {
+  const r = snDemo['sn-mi-year']();
+  const vals = { IN: 9, PL: 12, MX: 7, none: 3 };
+  const split = r.headline.split.map((x) => ({ ...x, value: vals[x.key] }));
+  return { ...r, headline: { ...r.headline, value: 31, unit: 'rejected', split }, facts: [{ label: 'India (Bangalore)', value: '9 (29%)' }, { label: 'Poland (Warsaw)', value: '12 (39%)' }, { label: 'Mexico (Mexico City)', value: '7 (23%)' }, { label: 'Not matched to an OPS center', value: '3 (10%)' }, ...r.facts.slice(-1)] };
+};
+
 const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {
