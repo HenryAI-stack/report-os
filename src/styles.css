@@ -569,6 +569,17 @@ select.input { cursor: pointer; }
 .kpi-flag { width: 20px; height: 15px; object-fit: cover; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.08); }
 .kpi-split-none { color: var(--text-3); }
 .kpi-chart-title { margin-bottom: 6px; }
+.kpi-chart-below { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.viz-pie-body { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; }
+.viz-pie-slice { cursor: default; transition: opacity .15s; outline: none; }
+.viz-pie-slice.is-dim { opacity: .35; }
+.viz-pie-total { font-size: 22px; font-weight: 600; fill: var(--text); font-variant-numeric: tabular-nums; }
+.viz-pie-caption { font-size: 11.5px; fill: var(--text-2); }
+.viz-pie-legend { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: auto 1fr auto auto; gap: 8px 12px; align-items: center; font-size: 13px; color: var(--text-2); min-width: 220px; }
+.viz-pie-legend li { display: contents; }
+.viz-pie-legend li.is-active > * { color: var(--text); }
+.viz-pie-legend strong { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.viz-pie-count { text-align: right; font-variant-numeric: tabular-nums; color: var(--text-3); }
 
 /* ---------- drag to reorder ---------- */
 .kpi-sortable { position: relative; min-width: 0; touch-action: manipulation; }

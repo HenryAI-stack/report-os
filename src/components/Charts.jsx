@@ -514,8 +514,62 @@ export function BarChart({ chart }) {
   );
 }
 
+// ---------- pie (share of a whole: the year counters by OPS center) ----------
+// A donut: one slice per part in the same colors as the KPI's columns (color follows the entity), a 2px surface gap
+// between slices, the total in the middle; the legend carries name, count and share, so identity is never color alone.
+export function PieChart({ chart }) {
+  const [hover, setHover] = useState(null);
+  const items = chart.items.filter((i) => i.value > 0).map((i) => ({ ...i, color: i.color ? `var(--${i.color})` : 'var(--viz-4)' }));
+  const total = items.reduce((a, i) => a + i.value, 0);
+  if (!total) return <p className="muted small">{chart.empty || 'Nothing counted yet.'}</p>;
+  const S = 168, R = 78, r0 = 48, c = S / 2;
+  const pct = (v) => Math.round((v / total) * 100); // whole percent, like the facts list
+  const pt = (a, rad) => [c + rad * Math.cos(a), c + rad * Math.sin(a)];
+  let a0 = -Math.PI / 2;
+  const slices = items.map((it) => {
+    const a1 = a0 + (it.value / total) * Math.PI * 2;
+    const large = a1 - a0 > Math.PI ? 1 : 0;
+    const d = items.length === 1
+      // a single part: a full ring (two half arcs)
+      ? `M${c},${c - R}A${R},${R} 0 1 1 ${c},${c + R}A${R},${R} 0 1 1 ${c},${c - R}M${c},${c - r0}A${r0},${r0} 0 1 0 ${c},${c + r0}A${r0},${r0} 0 1 0 ${c},${c - r0}Z`
+      : (() => { const [x1, y1] = pt(a0, R), [x2, y2] = pt(a1, R), [x3, y3] = pt(a1, r0), [x4, y4] = pt(a0, r0); return `M${x1},${y1}A${R},${R} 0 ${large} 1 ${x2},${y2}L${x3},${y3}A${r0},${r0} 0 ${large} 0 ${x4},${y4}Z`; })();
+    const out = { ...it, d, mid: (a0 + a1) / 2 };
+    a0 = a1;
+    return out;
+  });
+  const active = hover != null ? slices[hover] : null;
+  return (
+    <div className="viz viz-pie">
+      {chart.title && <h4 className="kpi-chart-title">{chart.title}</h4>}
+      <div className="viz-pie-body">
+        <svg width={S} height={S} viewBox={`0 0 ${S} ${S}`} role="img" aria-label={`${chart.title || 'Share'}: ${items.map((i) => `${i.label} ${i.value} (${pct(i.value)}%)`).join(', ')}`}>
+          {slices.map((s, i) => (
+            <path key={s.key} d={s.d} fill={s.color} stroke="var(--surface)" strokeWidth="2" fillRule="evenodd"
+              className={`viz-pie-slice${hover != null && hover !== i ? ' is-dim' : ''}`} tabIndex={0}
+              aria-label={`${s.label}: ${s.value} (${pct(s.value)}%)`}
+              onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)} onFocus={() => setHover(i)} onBlur={() => setHover(null)} />
+          ))}
+          <text x={c} y={c - 4} textAnchor="middle" className="viz-pie-total">{active ? `${pct(active.value)}%` : total}</text>
+          <text x={c} y={c + 15} textAnchor="middle" className="viz-pie-caption">{active ? active.label : chart.unit || 'total'}</text>
+        </svg>
+        <ul className="viz-pie-legend">
+          {slices.map((s, i) => (
+            <li key={s.key} className={hover === i ? 'is-active' : ''} onPointerEnter={() => setHover(i)} onPointerLeave={() => setHover(null)}>
+              <svg width="10" height="10" aria-hidden="true"><rect width="10" height="10" rx="2" fill={s.color} /></svg>
+              <span className="viz-pie-name">{s.label}</span>
+              <strong>{pct(s.value)}%</strong>
+              <span className="viz-pie-count">{s.value}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
 export function KpiChart({ chart }) {
   if (!chart) return null;
+  if (chart.kind === 'pie') return <PieChart chart={chart} />;
   if (chart.kind === 'line') return <LineChart chart={chart} />;
   if (chart.kind === 'range') return chart.items.length ? <RangeChart chart={chart} /> : <p className="muted small">No shifts in this period.</p>;
   if (chart.kind === 'columns') return <ColumnChart chart={chart} />;

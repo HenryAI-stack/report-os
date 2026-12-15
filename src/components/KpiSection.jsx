@@ -534,6 +534,8 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               <div className="kpi-chart">
                 {result.chart?.title && <h4 className="kpi-chart-title">{result.chart.title}</h4>}
                 <KpiChart chart={result.chart} />
+                {/* a second chart under the first (the year counters: share by OPS center as a pie) */}
+                {result.pie && <div className="kpi-chart-below"><KpiChart chart={result.pie} /></div>}
               </div>
             )}
           </div>

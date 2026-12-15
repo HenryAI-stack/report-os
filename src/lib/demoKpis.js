@@ -254,6 +254,7 @@ snDemo['sn-mi-year'] = () => {
     facts: [{ label: 'India (Bangalore)', value: '11 (48%)' }, { label: 'Poland (Warsaw)', value: '6 (26%)' }, { label: 'Mexico (Mexico City)', value: '4 (17%)' }, { label: 'Not matched to an OPS center', value: '2 (9%)' }, { label: 'Counting', value: `1 Sep ${y} – 31 Dec ${y}, from 0 again on 1 Jan ${y + 1}` }],
     chart: { kind: 'columns', unit: 'Major Incidents', keys, items: months },
     table: { columns: ['Month', ...keys.map((k) => k.label), 'Total'], rows: months.map((m) => [m.label, ...keys.map((k) => m.values[k.key]), m.total]) },
+    pie: { kind: 'pie', title: `Share by OPS center since 1 Sep ${y}`, unit: 'Major Incidents', items: keys.map((k, i) => ({ key: k.key, label: k.label, color: k.color, value: split[i].value })) },
     notes: ['Demo data.'], period: `1 Sep ${y} – 31 Dec ${y}`,
   };
 };
@@ -263,7 +264,7 @@ snDemo['sn-mi-rejected-year'] = () => {
   const r = snDemo['sn-mi-year']();
   const vals = { IN: 9, PL: 12, MX: 7, none: 3 };
   const split = r.headline.split.map((x) => ({ ...x, value: vals[x.key] }));
-  return { ...r, headline: { ...r.headline, value: 31, unit: 'rejected', split }, facts: [{ label: 'India (Bangalore)', value: '9 (29%)' }, { label: 'Poland (Warsaw)', value: '12 (39%)' }, { label: 'Mexico (Mexico City)', value: '7 (23%)' }, { label: 'Not matched to an OPS center', value: '3 (10%)' }, ...r.facts.slice(-1)] };
+  return { ...r, headline: { ...r.headline, value: 31, unit: 'rejected', split }, pie: { ...r.pie, unit: 'rejected candidates', items: r.pie.items.map((x, i) => ({ ...x, value: split[i].value })) }, facts: [{ label: 'India (Bangalore)', value: '9 (29%)' }, { label: 'Poland (Warsaw)', value: '12 (39%)' }, { label: 'Mexico (Mexico City)', value: '7 (23%)' }, { label: 'Not matched to an OPS center', value: '3 (10%)' }, ...r.facts.slice(-1)] };
 };
 
 const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
