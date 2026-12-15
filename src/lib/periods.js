@@ -34,11 +34,13 @@ export function periodText(r, { short = false, tiny = false } = {}) {
     const sf = isRunning(r) ? ', so far' : '';
     const noYear = (t) => t.replace(/ \d{4}(?= –|$)/g, '');
     if (r.count) return `Last ${r.count} ${r.kind}s · ${noYear(dateSpan(r.from, end))}${sf}`;
+    if (r.kind === 'year') return `${y(r.from)} · ${noYear(dateSpan(r.from, end))}${sf}`;
     if (r.kind === 'week') return `Week ${r.week} · ${noYear(dateSpan(r.from, end))}${sf}`;
     return `${m(r.from)} ${y(r.from)} · ${d(r.from)}–${d(end)}${sf}`;
   }
   const sofar = isRunning(r) ? ' (so far)' : '';
   if (r.count) return `Last ${r.count} ${r.kind}s · ${dateSpan(r.from, end)}${sofar}`;
+  if (r.kind === 'year') return `${y(r.from)} · ${dateSpan(r.from, end).replace(/ \d{4}$/, '')}${sofar}`;
   if (r.kind === 'week') return `Week ${r.week} · ${dateSpan(r.from, end)}${sofar}`;
   const span = dateSpan(r.from, end).replace(/ \d{4}$/, '');
   return `${MONTHS[Number(r.from.slice(5, 7)) - 1]} ${y(r.from)} · ${span}${sofar}`;
@@ -48,6 +50,7 @@ export function periodText(r, { short = false, tiny = false } = {}) {
 export function periodHint(r) {
   if (!r?.from) return '';
   const unit = r.count ? `${r.count} ${r.kind}s` : r.kind;
+  if (r.kind === 'year') return isRunning(r) ? `the year so far — counted up to ${dateSpan(r.through, r.through)}, from 0 again on 1 January` : 'the whole year';
   if (r.basis === 'schedule') return `whole ${unit} from the PeopleOS work schedule, planned days included`;
   if (isRunning(r)) return `data up to ${dateSpan(r.through, r.through)} (last calculation) — the ${r.count ? 'current ' : ''}${r.kind} isn’t over yet`;
   if (r.count) return '';

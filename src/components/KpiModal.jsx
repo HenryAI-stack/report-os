@@ -122,6 +122,9 @@ export default function KpiModal({ project, existing, api, onClose, onSaved }) {
                   {o.options.map((x) => <option key={x.value} value={String(x.value)}>{x.label}</option>)}
                 </select>
               )}
+              {o.type === 'date' && (
+                <input className="input" type="date" value={options[o.key] ?? ''} onChange={(e) => setOpt(o.key, e.target.value)} />
+              )}
               {o.type === 'number' && (
                 <input className="input" type="number" min={o.min} max={o.max} value={options[o.key] ?? ''} onChange={(e) => setOpt(o.key, e.target.value === '' ? '' : Number(e.target.value))} placeholder="—" />
               )}

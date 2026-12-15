@@ -241,6 +241,23 @@ snDemo['sn-mi-overview'] =() => ({ status: 'info', headline: { value: 14, unit: 
   ].map(([label, prio, service, day, ...times]) => miDemoBar(label, prio, service, day, times)) },
   table: { columns: ['Number', 'Priority', 'Service', 'Time to resolve'], rows: [['INC0000104', 'P2', 'Networking', '3.2 h']] }, notes: ['Demo data.'], period: 'November 2026' });
 
+// year counter by OPS center (counting from 1 Sep of the current year, like the 24/7 project's first year)
+snDemo['sn-mi-year'] = () => {
+  const y = new Date().getFullYear();
+  const split = [{ key: 'IN', label: 'India', center: 'Bangalore', value: 11, flag: 'in' }, { key: 'PL', label: 'Poland', center: 'Warsaw', value: 6, flag: 'pl' }, { key: 'MX', label: 'Mexico', center: 'Mexico City', value: 4, flag: 'mx' }, { key: 'none', label: 'Not matched', value: 2, flag: null }];
+  const months = ['Sep', 'Oct', 'Nov', 'Dec'].map((m, i) => ({ label: `${m} ${y}`, values: { Bangalore: [3, 4, 2, 2][i], Warsaw: [1, 2, 2, 1][i], 'Mexico City': [1, 1, 1, 1][i], none: [0, 1, 1, 0][i] }, total: [5, 8, 6, 4][i] }));
+  const keys = [{ key: 'Bangalore', label: 'India', color: 'viz-1' }, { key: 'Warsaw', label: 'Poland', color: 'viz-2' }, { key: 'Mexico City', label: 'Mexico', color: 'viz-3' }, { key: 'none', label: 'Not matched', color: 'viz-4' }];
+  const today = new Date().toISOString().slice(0, 10);
+  return {
+    status: 'info', headline: { value: 23, unit: 'MIMs', label: `since 1 Sep ${y}`, delta: null, split },
+    range: { kind: 'year', from: `${y}-09-01`, to: `${y}-12-31`, through: today < `${y}-09-01` ? `${y}-09-01` : today, basis: 'events' },
+    facts: [{ label: 'India (Bangalore)', value: '11 (48%)' }, { label: 'Poland (Warsaw)', value: '6 (26%)' }, { label: 'Mexico (Mexico City)', value: '4 (17%)' }, { label: 'Not matched to an OPS center', value: '2 (9%)' }, { label: 'Counting', value: `1 Sep ${y} – 31 Dec ${y}, from 0 again on 1 Jan ${y + 1}` }],
+    chart: { kind: 'columns', unit: 'Major Incidents', keys, items: months },
+    table: { columns: ['Month', ...keys.map((k) => k.label), 'Total'], rows: months.map((m) => [m.label, ...keys.map((k) => m.values[k.key]), m.total]) },
+    notes: ['Demo data.'], period: `1 Sep ${y} – 31 Dec ${y}`,
+  };
+};
+
 const FNS = { ...snDemo, ...lmDemo, 'weekly-coverage': coverage, 'workload-hours': workload, 'absence-overview': absence, utilization: utilizationDemo };
 
 export function demoSnapshot(project, requestId) {
@@ -251,6 +268,8 @@ export function demoSnapshot(project, requestId) {
       const base = { id: k.id, name: k.name, template: k.template, apiId: k.apiId, chart: k.chart, options: k.options };
       if (!fn) return { ...base, status: 'error', error: 'Unknown template (demo)' };
       const r = fn(k.options || {});
+      // KPIs with their own period (year counter): the same in both views, as the job writes them
+      if (r.range) return { ...base, views: { week: r, month: structuredClone(r) }, source: `${(project.apis || []).find((a) => a.id === k.apiId)?.name || 'Demo'} (demo)` };
       const week = { ...r, headline: { ...r.headline, label: `this week (demo)`, delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous week' } } };
       const lm = k.template.startsWith('lm-') || k.template.startsWith('sn-');
       const month = lm ? week && { ...r, headline: { ...r.headline, label: 'this month (demo)', delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous month' } } }

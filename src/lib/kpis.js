@@ -154,6 +154,12 @@ KPI_TEMPLATES['servicenow-report'] = [
     options: [{ key: 'maxPerPeriod', label: 'Red above … Major Incidents per week / month (optional)', type: 'number', default: '', min: 0, max: 1000 }, ...viewFields],
   },
   {
+    id: 'sn-mi-year', name: 'Major Incidents this year',
+    description: 'A year counter of Major Incidents (1 January – 31 December, from 0 again every year), split by the OPS center that handled them — India, Poland, Mexico — with their flags. The center comes from PeopleOS: the person who promoted the incident, else the first PeopleOS person who wrote a work note after the promotion. Needs a PeopleOS connection in the project.',
+    charts: [{ id: 'columns', label: 'Columns per month' }, { id: 'table', label: 'Table only' }],
+    options: [{ key: 'startDate', label: 'Count from (optional)', type: 'date', default: '', help: 'Only for the first year: before this day nothing is counted. Every 1 January the count starts from 0 again.' }],
+  },
+  {
     id: 'sn-mi-open', name: 'Open Major Incidents',
     description: 'Major Incidents open right now, how long they have been open, and how many were open at the end of each week or month.',
     charts: [{ id: 'columns', label: 'Columns per week / month' }, { id: 'table', label: 'Table only' }],

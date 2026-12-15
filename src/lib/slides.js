@@ -67,6 +67,43 @@ function fitLabel(text, pt, widthIn, maxLines = 1) {
 
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
+// ---------- per-center split with flags (Major Incidents this year) ----------
+// Flags from the same source as PeopleOS (flagcdn, by country code), loaded once per deck in buildKpiDeck; a flag that
+// can't be loaded is written as its label instead.
+let FLAGS = new Map();
+async function loadFlags(codes) {
+  const out = new Map();
+  await Promise.all([...new Set(codes)].map(async (c) => {
+    try {
+      const res = await fetch(`https://flagcdn.com/40x30/${c}.png`);
+      if (!res.ok) return;
+      const blob = await res.blob();
+      const data = await new Promise((ok, no) => { const fr = new FileReader(); fr.onload = () => ok(fr.result); fr.onerror = no; fr.readAsDataURL(blob); });
+      out.set(c, data);
+    } catch { /* no flag: label instead */ }
+  }));
+  return out;
+}
+/** Flags + counts in one row from x; returns the height used. */
+function splitRow(slide, split, x, y, w, pt = 11) {
+  const fh = 0.15, fw = 0.2;
+  let cx = x;
+  for (const it of split) {
+    const flag = it.flag && FLAGS.get(it.flag);
+    const label = flag ? '' : `${it.label} `;
+    const num = String(it.value ?? '—');
+    const tw = ((label.length * EM + num.length * EM_BOLD) * pt) / 72 + 0.04;
+    if (cx + (flag ? fw + 0.05 : 0) + tw > x + w + 0.01) break;
+    if (flag) { slide.addImage({ data: flag, x: cx, y: y + 0.03, w: fw, h: fh, altText: it.label }); cx += fw + 0.05; }
+    slide.addText([
+      ...(label ? [{ text: label, options: { color: C.text3 } }] : []),
+      { text: num, options: { bold: true, color: C.text } },
+    ], { x: cx, y, w: tw + 0.05, h: 0.21, fontFace: FONT, fontSize: pt, margin: 0, valign: 'middle', isTextBox: true, objectName: `${it.label}: ${num}` });
+    cx += tw + 0.18;
+  }
+  return 0.24;
+}
+
 /**
  * Same wording as the tile: the period as dates when the result has a range ("Week 51 · 14–20 Dec 2026"), else (older
  * results) "this week" / "this month" ("week 50" for a finished week) unless the KPI names its own period.
@@ -308,6 +345,7 @@ export function trendOf(kpiId, view, raw, base) {
   let vs = snapshotName(base);
   if (base.previous) {
     const d = h.delta;
+    if (!d) return null; // the KPI doesn't compare periods (e.g. the year counter) — no barometer
     vs = String(d?.label || `vs previous ${view}`).replace(/^vs /, '');
     if (!d || num(d.previous) == null || num(h.value) == null) return { missing: true, vs };
     base = { kpis: [{ id: kpiId, [view]: { value: d.previous, unit: h.unit || '', status: null, better: d.better || null } }] };
@@ -447,7 +485,11 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
   }
   const tall = h >= 2.2;
   // the value gets what is left between the name and the bottom row (sub line 0.2 + gaps), at most 30 pt (40 pt on tall tiles)
-  const room = pillY - 0.06 - 0.2 - cy;
+  // the split (flags + counts) goes next to the status pill when the KPI has no change to show there (year counter),
+  // else on its own line under the sub line
+  const splitInPillRow = hd?.split?.length > 0 && !(hd.delta && hd.delta.value != null);
+  const splitH = hd?.split?.length && !splitInPillRow ? 0.26 : 0;
+  const room = pillY - 0.06 - 0.2 - splitH - cy;
   const valuePt = tall ? 40 : Math.max(22, Math.min(30, Math.floor((room / 1.2) * 72)));
   const valueH = (valuePt / 72) * 1.2;
   const fitPt = fitValuePt(hd, valuePt, tw);
@@ -473,6 +515,7 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
   }
   if (runs.length) slide.addText(runs, { x: ix, y: cy, w: iw, h: 0.2, fontFace: FONT, fontSize: 10, margin: 0, valign: 'top', isTextBox: true });
   cy += 0.2;
+  if (splitH) cy += splitRow(slide, hd.split, ix, cy + 0.02, iw, 10) + 0.02;
   if (tall) {
     cy += 0.14;
     for (const f of (r.facts || []).slice(0, 4)) {
@@ -487,6 +530,7 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
     }
   }
   const pw = pill(slide, r.status || 'none', ix, pillY);
+  if (splitInPillRow) splitRow(slide, hd.split, ix + pw + 0.14, pillY + 0.03, iw - pw - 0.14, 10);
   const d = deltaText(hd?.delta);
   if (d && hd.delta.value != null) {
     let short = d.text.replace(/ \((better|worse)\)$/, '').replace(/ vs .*$/, '');
@@ -589,7 +633,8 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
   // against the previous week the change line above already says it; the card only keeps the dial
   const tCard = base?.previous && !trend?.missing ? '' : tNote;
   const tLines = tCard ? Math.min(2, lines(`Trend: ${tCard}`, 10, IW)) : 0;
-  const cardH = 0.16 + 0.27 + 0.08 + 0.62 + (sLines ? 0.19 * sLines + 0.04 : 0) + (d ? 0.19 * dLines + 0.04 : 0) + (secLines ? 0.19 * secLines + 0.04 : 0) + (tLines ? 0.17 * tLines + 0.06 : 0) + 0.14;
+  const hasSplit = hd.split?.length > 0;
+  const cardH = 0.16 + 0.27 + 0.08 + 0.62 + (sLines ? 0.19 * sLines + 0.04 : 0) + (d ? 0.19 * dLines + 0.04 : 0) + (secLines ? 0.19 * secLines + 0.04 : 0) + (hasSplit ? 0.28 : 0) + (tLines ? 0.17 * tLines + 0.06 : 0) + 0.14;
   slide.addShape('roundRect', { x: LX, y: TOP, w: LW, h: cardH, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 }, objectName: 'Headline' });
   // barometer at the top right of the card (dial, change, verdict); the value makes room for it
   const GW = 1.0;
@@ -625,6 +670,7 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
     ], { x: IX, y: cy, w: IW, h: 0.19 * secLines + 0.03, fontFace: FONT, fontSize: 11, margin: 0, valign: 'top', isTextBox: true });
     cy += 0.19 * secLines + 0.04;
   }
+  if (hasSplit) cy += splitRow(slide, hd.split, IX, cy + 0.02, IW, 11) + 0.04;
   if (tCard) {
     slide.addText([
       { text: 'Trend: ', options: { color: C.text3 } },
@@ -718,6 +764,8 @@ export async function buildKpiDeck({ project, items: plain, view = 'week', gener
     return { ...it, result, trend: trendOf(it.kpi.id, view, result, trendBase) };
   });
   const deck = { view, generatedAt, base: trendBase, week, design };
+  const flagCodes = items.flatMap((it) => (pickView(it.result, view)?.headline?.split || []).map((x) => x.flag).filter(Boolean));
+  FLAGS = flagCodes.length && typeof fetch === 'function' && typeof FileReader !== 'undefined' ? await loadFlags(flagCodes) : new Map();
   const { default: PptxGenJS } = await import('pptxgenjs');
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';

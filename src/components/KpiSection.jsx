@@ -55,6 +55,22 @@ const StarIcon = ({ on }) => (
   </svg>
 );
 
+/** Per-center split of a KPI value (sn-mi-year): the center's flag — same source as PeopleOS (flagcdn by country code) — and its count. */
+const flagSrc = (code) => `https://flagcdn.com/40x30/${String(code).toLowerCase()}.png`;
+function SplitRow({ split, full = false }) {
+  return (
+    <span className={`kpi-split${full ? ' full' : ''}`} aria-label={split.map((x) => `${x.label} ${x.value}`).join(', ')}>
+      {split.map((x) => (
+        <span key={x.key} className="kpi-split-item" title={`${x.label}: ${x.value}`}>
+          {x.flag ? <img className="kpi-flag" src={flagSrc(x.flag)} alt={x.label} width="20" height="15" loading="lazy" /> : <span className="kpi-split-none">{x.label}</span>}
+          {full && x.flag && <span className="kpi-split-label">{x.label}</span>}
+          <strong>{x.value}</strong>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 function StarButton({ kpi, on, onToggle, className = '' }) {
   return (
     <button
@@ -413,6 +429,7 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               {result.range ? periodText(result.range) : raw?.views && (!h?.label || /this (week|month)/.test(h.label)) ? (view === 'week' ? 'this week' : 'this month') : h?.label}
             </span>
             {h?.secondary && <span className="kpi-tile-second"><strong>{fmtValue(h.secondary)}</strong> {h.secondary.label}</span>}
+            {h?.split?.length > 0 && <SplitRow split={h.split} />}
             <span className="kpi-tile-meta">
               <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>
               <DeltaBadge d={h?.delta} compact />
@@ -503,6 +520,7 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
                       {periodHint(result.range) && <span className="muted"> — {periodHint(result.range)}</span>}
                     </div>
                   )}
+                  {h.split?.length > 0 && <SplitRow split={h.split} full />}
                   <DeltaBadge d={h.delta} />
                 </div>
               )}
