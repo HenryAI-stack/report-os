@@ -281,7 +281,7 @@ function fitValuePt(h, maxPt, widthIn, minPt = 16) {
 
 // ---------- trend barometer: the KPI now against the same KPI in a saved snapshot ----------
 
-const ZONES_DIRECTED = ['D93B3B', 'F2A7A7', 'D5D9E0', '8FD5B4', '0E9F6E']; // much worse · worse · steady · better · much better
+const ZONES_DIRECTED = ['D93B3B', 'F2A7A7', 'D5D9E0', '8FD5B4', '0E9F6E']; // much worse · worse · steady · better · improvement
 const ZONES_NEUTRAL = ['8FB3E3', 'C5D7F0', 'D5D9E0', 'C5D7F0', '8FB3E3']; // falling · steady · rising (KPI without a target direction)
 const NEEDLE = '374151';
 const TREND_TONE = { good: TONE.good, bad: TONE.bad, flat: C.text2, neutral: C.text2 };
@@ -321,7 +321,8 @@ export function trendOf(kpiId, view, raw, base) {
   const steady = c.diff === 0 || (unit === '%' ? Math.abs(c.diff) < 0.5 : c.pct != null && Math.abs(c.pct) < 2);
   const sign = c.tone === 'good' ? 1 : c.tone === 'bad' ? -1 : c.diff > 0 ? 1 : -1;
   const s = c.diff === 0 ? 0 : sign * (steady ? Math.min(0.15, mag) : Math.min(1, Math.max(0.3, mag)));
-  const word = c.diff === 0 ? 'unchanged' : steady ? 'steady' : directed ? `${Math.abs(s) >= 0.6 ? 'much ' : ''}${s > 0 ? 'better' : 'worse'}` : c.diff > 0 ? 'rising' : 'falling';
+  // directed: worse · much worse on the left, better · improvement (a big step the right way — Max, 2026-12-15) on the right
+  const word = c.diff === 0 ? 'unchanged' : steady ? 'steady' : directed ? (s >= 0.6 ? 'improvement' : s > 0 ? 'better' : s <= -0.6 ? 'much worse' : 'worse') : c.diff > 0 ? 'rising' : 'falling';
   const sg = c.diff > 0 ? '+' : '−';
   const short = c.diff === 0 ? '±0' : unit === '%' ? `${sg}${Math.abs(c.diff)} pts` : c.pct != null ? `${sg}${Math.abs(c.pct)}%` : fmtChange({ ...c, pct: null });
   return { s, directed, tone: steady ? 'flat' : c.tone, word, short, full: fmtChange(c), vs };
@@ -432,7 +433,8 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
     barometer(slide, gcx, gcy, r, trend, kpi.name);
     // against the previous week the change is already in the bottom row, so the dial is captioned with the verdict
     const cap = cut(base?.previous ? trend.word : trend.short, 12);
-    slide.addText(cap, { x: gcx - TILE_GAUGE / 2, y: gcy + 0.06, w: TILE_GAUGE, h: 0.2, fontFace: FONT, fontSize: cap.length > 8 ? 9 : 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
+    // a little wider than the dial (up to the name's right edge), so "improvement" / "much worse" stay on one line
+    slide.addText(cap, { x: gcx - TILE_GAUGE / 2 - 0.08, y: gcy + 0.06, w: TILE_GAUGE + 0.16, h: 0.2, fontFace: FONT, fontSize: cap.length > 8 ? 9 : 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
   }
   let cy = y + 0.14;
   slide.addText(cut(kpi.name, 60), { x: ix, y: cy, w: tw, h: 0.2 * nameRows + 0.04, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
