@@ -10,7 +10,10 @@ import { periodText } from './periods.js';
 
 const W = 10; // LAYOUT_16x9: 10 × 5.625 in
 const M = 0.5;
-const FONT = 'Calibri';
+const FONT = 'Arial'; // Max, 2026-12-15 (was Calibri)
+// average character width in em, for the text-fit estimates (Arial is wider than Calibri)
+const EM = 0.55;
+const EM_BOLD = 0.6;
 // content area: below title + subtitle, above the footer — set per deck in buildKpiDeck (a slide design moves them)
 let TOP = 1.35;
 let BOTTOM = 5.0;
@@ -50,8 +53,8 @@ const unitText = (u) => (!u ? '' : u === '%' ? '%' : ` ${u}`);
 const cut = (s, n) => { const t = String(s ?? ''); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 
-/** Rough number of lines a text needs in a box (Calibri ≈ 0.5 em per character, a little slack). */
-const lines = (text, pt, widthIn, bold = false) => Math.max(1, Math.ceil((String(text).length * pt * (bold ? 0.54 : 0.5)) / 72 / widthIn));
+/** Rough number of lines a text needs in a box (EM / EM_BOLD per character, a little slack). */
+const lines = (text, pt, widthIn, bold = false) => Math.max(1, Math.ceil((String(text).length * pt * (bold ? EM_BOLD : EM)) / 72 / widthIn));
 
 /** A label that fits into maxLines: as it is, else without a trailing "(…)" (e.g. the dates of "… week 49 (30 Nov–6 Dec 2026)"), else cut with …. */
 function fitLabel(text, pt, widthIn, maxLines = 1) {
@@ -59,7 +62,7 @@ function fitLabel(text, pt, widthIn, maxLines = 1) {
   if (lines(t, pt, widthIn) <= maxLines) return t;
   const short = t.replace(/\s*\([^)]*\)\s*$/, '');
   if (short !== t && lines(short, pt, widthIn) <= maxLines) return short;
-  return cut(short, Math.max(8, Math.floor((widthIn * maxLines * 72) / (pt * 0.5)) - 1));
+  return cut(short, Math.max(8, Math.floor((widthIn * maxLines * 72) / (pt * EM)) - 1));
 }
 
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
@@ -252,7 +255,7 @@ function pill(slide, status, x, y) {
   const meta = STATUS_META[status] || STATUS_META.none;
   const col = STATUS_COLORS[status] || STATUS_COLORS.none;
   const text = `${meta.icon}  ${meta.label}`;
-  const w = Math.max(0.95, 0.3 + text.length * 0.075);
+  const w = Math.max(0.95, 0.3 + text.length * 0.085);
   slide.addText(text, {
     shape: 'roundRect', rectRadius: 0.13, x, y, w, h: 0.27, fill: { color: col.bg }, color: col.fg,
     fontFace: FONT, fontSize: 10, bold: true, align: 'center', valign: 'middle', margin: 0, isTextBox: true,
@@ -272,7 +275,7 @@ function valueRuns(h, valuePt, unitPt) {
 
 /** Largest font (≤ maxPt) at which value + unit fit into widthIn. */
 function fitValuePt(h, maxPt, widthIn, minPt = 16) {
-  const em = String(h?.value ?? '—').length * 0.56 + unitText(h?.unit).length * 0.5 * 0.45;
+  const em = String(h?.value ?? '—').length * 0.58 + unitText(h?.unit).length * EM * 0.45;
   return Math.max(minPt, Math.min(maxPt, Math.floor((widthIn * 72) / Math.max(1, em))));
 }
 
@@ -428,7 +431,8 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
     const gcy = y + 0.16 + r;
     barometer(slide, gcx, gcy, r, trend, kpi.name);
     // against the previous week the change is already in the bottom row, so the dial is captioned with the verdict
-    slide.addText(cut(base?.previous ? trend.word : trend.short, 12), { x: gcx - TILE_GAUGE / 2, y: gcy + 0.06, w: TILE_GAUGE, h: 0.2, fontFace: FONT, fontSize: 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
+    const cap = cut(base?.previous ? trend.word : trend.short, 12);
+    slide.addText(cap, { x: gcx - TILE_GAUGE / 2, y: gcy + 0.06, w: TILE_GAUGE, h: 0.2, fontFace: FONT, fontSize: cap.length > 8 ? 9 : 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
   }
   let cy = y + 0.14;
   slide.addText(cut(kpi.name, 60), { x: ix, y: cy, w: tw, h: 0.2 * nameRows + 0.04, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
@@ -447,12 +451,13 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
   slide.addText(valueRuns(hd, fitPt, Math.round(fitPt * 0.45)), { x: ix, y: cy, w: tw, h: valueH, fontFace: FONT, margin: 0, valign: 'bottom', isTextBox: true, fit: 'shrink' });
   cy += valueH + 0.02;
   // one line: "this week" (or the KPI's own label) · secondary figure — shortened until it fits, never wrapped
-  const perLine = Math.floor((iw * 72) / (10 * 0.5)) - 1;
+  const perLine = Math.floor((iw * 72) / (10 * EM)) - 1;
   const secV = hd?.secondary ? String(hd.secondary.value ?? '—') : '';
   let secL = hd?.secondary ? String(hd.secondary.label || '') : '';
   const secLen = () => (hd?.secondary ? secV.length + 1 + secL.length + 3 : 0);
   let sub = subLabel(raw, hd, view, week?.week, r.range);
   if (r.range && sub.length + secLen() > perLine) sub = periodText(r.range, { short: true });
+  if (r.range && sub.length + secLen() > perLine) sub = periodText(r.range, { tiny: true });
   if (sub.length + secLen() > perLine) sub = sub.replace(/\s*\([^)]*\)\s*$/, '');
   if (hd?.secondary && sub.length + secLen() > perLine) secL = cut(secL, Math.max(6, perLine - sub.length - secV.length - 4));
   if (sub.length + secLen() > perLine) sub = cut(sub, Math.max(8, perLine - secLen()));
@@ -481,8 +486,9 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
   const pw = pill(slide, r.status || 'none', ix, pillY);
   const d = deltaText(hd?.delta);
   if (d && hd.delta.value != null) {
-    const short = d.text.replace(/ \((better|worse)\)$/, '').replace(/ vs .*$/, '');
+    let short = d.text.replace(/ \((better|worse)\)$/, '').replace(/ vs .*$/, '');
     const dw = iw - pw - 0.1;
+    if (lines(short, 10, dw, true) > 1) short = short.replace(/^(\S+ \S+) .*$/, '$1'); // "▼ −14 alerts" → "▼ −14" on narrow tiles
     if (dw > 0.5) {
       slide.addText(short, { x: ix + pw + 0.1, y: pillY, w: dw, h: 0.27, fontFace: FONT, fontSize: 10, bold: true, color: TONE[d.tone], margin: 0, valign: 'middle', isTextBox: true });
     }

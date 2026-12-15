@@ -25,9 +25,11 @@ export const isRunning = (r) => !!r?.through && r.through < r.to;
  * "December 2026 · 1–15 Dec (so far)", "Last 8 weeks · 26 Oct – 15 Dec 2026 (so far)".
  * short = for tight spaces: "Week 51 · 14–20 Dec", "Week 51 · 14–15 Dec, so far", "Dec 2026 · 1–31", "Dec 2026 · 1–15, so far".
  */
-export function periodText(r, { short = false } = {}) {
+export function periodText(r, { short = false, tiny = false } = {}) {
   if (!r?.from || !r?.to) return '';
   const end = lastDay(r);
+  // tiny = the dates alone: "14–20 Dec", "1–15 Dec, so far" (the slide's subtitle names the week / month)
+  if (tiny) return `${dateSpan(r.from, end).replace(/ \d{4}(?= –|$)/g, '')}${isRunning(r) ? ', so far' : ''}`;
   if (short) {
     const sf = isRunning(r) ? ', so far' : '';
     const noYear = (t) => t.replace(/ \d{4}(?= –|$)/g, '');
