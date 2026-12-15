@@ -467,7 +467,7 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
         <div className="kpi-head-left">
           {grip}
           <button className="kpi-title kpi-title-btn" onClick={onToggle} aria-expanded="true" title="Collapse">
-            <h3><span className="kpi-chevron open" aria-hidden="true">▾</span> <ConnLogo conn={conn} />{kpi.name}</h3>
+            <h3><ConnLogo conn={conn} />{kpi.name}</h3>
             <span className="muted small">{result?.period || tpl?.description}{result?.source ? ` · ${result.source}` : ''}</span>
           </button>
         </div>
