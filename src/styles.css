@@ -780,7 +780,7 @@ select.input { cursor: pointer; }
 
 /* star: marks a KPI for the PowerPoint slides (saved with the KPI, same on every device) */
 .kpi-star {
-  position: absolute; z-index: 2; top: 8px; right: 28px;
+  position: absolute; z-index: 2; top: 8px; right: 8px;
   width: 26px; height: 26px; display: grid; place-items: center; padding: 0;
   border: 0; border-radius: 7px; background: none; color: var(--text-3); cursor: pointer;
   opacity: 0.5; transition: opacity 0.15s, color 0.15s, background 0.15s;
@@ -793,8 +793,12 @@ span.kpi-star { cursor: inherit; }
 .kpi-star.in-head { position: static; opacity: 1; width: 32px; height: 32px; }
 /* the star takes the top-right corner of a tile; the drag grip moves to the bottom-right (free next to status + change) */
 .kpi-tile .kpi-grip { top: auto; bottom: 9px; right: 9px; }
+/* the title keeps clear of the star (star = 8px from the edge + 26px wide; text ends ≥ 4px before it) */
 .kpi-tile-name { padding-right: 24px; }
 .kpi-tile-meta { padding-right: 22px; }
+@media (max-width: 640px) { .kpi-tile-name { padding-right: 28px; } }
+/* a single long word ("Acknowledgement" on a phone) is hyphenated instead of running under the star */
+.kpi-tile-name { overflow-wrap: anywhere; hyphens: auto; }
 @media (hover: none) { .kpi-star { opacity: 0.75; } }
 .star-count { display: inline-flex; align-items: center; gap: 3px; margin-left: 7px; color: var(--star); font-weight: 600; }
 .star-count svg { width: 13px; height: 13px; }
