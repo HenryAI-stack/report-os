@@ -1,6 +1,7 @@
 // PowerPoint slides for the starred KPIs: an overview slide (one tile per KPI) first, then one slide per KPI
 // with headline, status, change, facts and the KPI's chart as a native — editable — PowerPoint chart.
-// Built in the browser from the latest calculation (snapshots/<project>/latest.json); pptxgenjs is loaded on demand.
+// Built in the browser, normally from a week snapshot (the KPI results of a finished week, saved/<id>.results.json —
+// see SlidesModal), or from the latest calculation (snapshots/<project>/latest.json); pptxgenjs is loaded on demand.
 // Also importable in Node (tests): buildKpiDeck(...) → pres, then pres.write({ outputType: 'nodebuffer' }).
 
 import { STATUS_META, templateById } from './kpis.js';
@@ -59,10 +60,30 @@ function fitLabel(text, pt, widthIn, maxLines = 1) {
 
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
-/** Same wording as the tile: "this week" / "this month" unless the KPI names its own period. */
-function subLabel(raw, h, view) {
-  if (raw?.views && (!h?.label || /this (week|month)/.test(h.label))) return view === 'week' ? 'this week' : 'this month';
+/** Same wording as the tile: "this week" / "this month" ("week 50" for a finished week) unless the KPI names its own period. */
+function subLabel(raw, h, view, wk = null) {
+  if (raw?.views && (!h?.label || /this (week|month)/.test(h.label) || (wk && h.label.includes(`week ${wk}`)))) return wk ? `week ${wk}` : view === 'week' ? 'this week' : 'this month';
   return h?.label || '';
+}
+
+// ---------- a finished week (week snapshot) ----------
+// The KPIs compute "this week" = the week of their as-of day; for a finished week that is e.g. week 50, so the texts say so.
+const inWeek = (t, n) => (typeof t === 'string' ? t.replace(/\b(incl\.|uses) this week\b/g, `$1 week ${n}`).replace(/\bthis week\b/g, `in week ${n}`).replace(/\bThis week\b/g, `Week ${n}`) : t);
+
+/** A KPI result of a finished week with "this week" in its labels, facts, period, notes and titles turned into "in week n". */
+export function forWeek(raw, n) {
+  if (!raw || !n) return raw;
+  const fix = (r) => r && {
+    ...r,
+    ...(r.headline ? { headline: { ...r.headline, label: inWeek(r.headline.label, n) } } : {}),
+    ...(r.facts ? { facts: r.facts.map((f) => ({ ...f, label: inWeek(f.label, n) })) } : {}),
+    ...(r.period ? { period: inWeek(r.period, n) } : {}),
+    ...(r.notes ? { notes: r.notes.map((x) => inWeek(x, n)) } : {}),
+    ...(r.chart ? { chart: { ...r.chart, title: inWeek(r.chart.title, n) } } : {}),
+    ...(r.extra ? { extra: { ...r.extra, title: inWeek(r.extra.title, n), empty: inWeek(r.extra.empty, n) } } : {}),
+    ...(r.trend ? { trend: { ...r.trend, title: inWeek(r.trend.title, n) } } : {}),
+  };
+  return raw.views ? { ...raw, views: Object.fromEntries(Object.entries(raw.views).map(([k, v]) => [k, k === 'week' ? fix(v) : v])) } : fix(raw);
 }
 
 /** "▼ −0.3 h vs previous week (better)" — the same reading as the app's DeltaBadge. */
@@ -78,18 +99,19 @@ export function deltaText(d) {
   return { text: `${arrow} ${value}${unit} ${d.label || ''}${word}`.replace(/\s+/g, ' ').trim(), tone };
 }
 
-/** The period the slides show, for the overview subtitle and the file name. */
-export function deckPeriod(view, generatedAt) {
+/** The period the slides show, for the overview subtitle and the file name. week = a finished week's period (week snapshot). */
+export function deckPeriod(view, generatedAt, week = null) {
+  if (week) return { label: week.label, file: `week-${week.week}` };
   const d = generatedAt ? new Date(generatedAt) : new Date();
   return view === 'week'
     ? { label: `Week ${isoWeek(d)}`, file: `week-${isoWeek(d)}` }
     : { label: d.toLocaleString('en-GB', { month: 'long', year: 'numeric' }), file: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` };
 }
 
-export function deckFileName(project, view, generatedAt) {
+export function deckFileName(project, view, generatedAt, week = null) {
   const day = new Date().toISOString().slice(0, 10);
   const safe = String(project.id || 'project').replace(/[^a-z0-9-]+/gi, '-');
-  return `report-os_${safe}_${deckPeriod(view, generatedAt).file}_${day}.pptx`;
+  return `report-os_${safe}_${deckPeriod(view, generatedAt, week).file}_${day}.pptx`;
 }
 
 // ---------- charts ----------
@@ -253,14 +275,18 @@ const ZONES_NEUTRAL = ['8FB3E3', 'C5D7F0', 'D5D9E0', 'C5D7F0', '8FB3E3']; // fal
 const NEEDLE = '374151';
 const TREND_TONE = { good: TONE.good, bad: TONE.bad, flat: C.text2, neutral: C.text2 };
 
-/** "Week 49 report (2 Dec)" */
-export const snapshotName = (snap) => `${snap.label}${snap.takenAt ? ` (${new Date(snap.takenAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})` : ''}`;
+/** "Week 49 report (2 Dec)"; a week snapshot by its week: "Week 49 · 30 Nov–6 Dec 2026". */
+export const snapshotName = (snap) => (snap.previous ? snap.label : snap.period?.label || `${snap.label}${snap.takenAt ? ` (${new Date(snap.takenAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })})` : ''}`);
+
+/** Trend base "previous week": every KPI against its own previous week / month (headline.delta.previous of the same calculation). */
+export const PREVIOUS = Object.freeze({ id: 'previous', previous: true, label: 'previous week' });
 
 /**
- * The KPI's current value against the same KPI in a saved snapshot (an index entry: kpis[].week/month.value — same
- * reading as the Snapshots window, lib/snapshots.js compareKpi). null = no snapshot or no current value;
- * { missing: true } = the snapshot has no value for this KPI; else
- * { s: −1…1 (needle: left = worse / falling, middle = steady, right = better / rising), directed, tone, word, short, full }.
+ * The KPI's value against the same KPI in a saved snapshot (an index entry: kpis[].week/month.value — same reading as the
+ * Snapshots window, lib/snapshots.js compareKpi), or with base = PREVIOUS against the previous week of the same
+ * calculation (the KPI's own comparison, headline.delta). null = no base or no value;
+ * { missing: true, vs } = nothing to compare with; else
+ * { s: −1…1 (needle: left = worse / falling, middle = steady, right = better / rising), directed, tone, word, short, full, vs }.
  * Full swing = 10 pts for %-KPIs, else 25 %; under 0.5 pts / 2 % counts as steady.
  */
 export function trendOf(kpiId, view, raw, base) {
@@ -268,9 +294,16 @@ export function trendOf(kpiId, view, raw, base) {
   const r = pickView(raw, view);
   const h = r?.headline;
   if (!r || r.status === 'error' || !h) return null;
+  let vs = snapshotName(base);
+  if (base.previous) {
+    const d = h.delta;
+    vs = String(d?.label || `vs previous ${view}`).replace(/^vs /, '');
+    if (!d || num(d.previous) == null || num(h.value) == null) return { missing: true, vs };
+    base = { kpis: [{ id: kpiId, [view]: { value: d.previous, unit: h.unit || '', status: null, better: d.better || null } }] };
+  }
   const target = { kpis: [{ id: kpiId, [view]: { value: h.value, unit: h.unit || '', status: r.status, better: h.delta?.better || null } }] };
   const c = compareKpi(kpiId, base, target, [], view);
-  if (c.diff == null) return { missing: true };
+  if (c.diff == null) return { missing: true, vs };
   const unit = c.after.unit || '';
   const directed = !!(c.after.better || c.before?.better);
   const mag = unit === '%' ? Math.abs(c.diff) / 10 : c.pct != null ? Math.abs(c.pct) / 25 : 0.5;
@@ -280,7 +313,7 @@ export function trendOf(kpiId, view, raw, base) {
   const word = c.diff === 0 ? 'unchanged' : steady ? 'steady' : directed ? `${Math.abs(s) >= 0.6 ? 'much ' : ''}${s > 0 ? 'better' : 'worse'}` : c.diff > 0 ? 'rising' : 'falling';
   const sg = c.diff > 0 ? '+' : '−';
   const short = c.diff === 0 ? '±0' : unit === '%' ? `${sg}${Math.abs(c.diff)} pts` : c.pct != null ? `${sg}${Math.abs(c.pct)}%` : fmtChange({ ...c, pct: null });
-  return { s, directed, tone: steady ? 'flat' : c.tone, word, short, full: fmtChange(c) };
+  return { s, directed, tone: steady ? 'flat' : c.tone, word, short, full: fmtChange(c), vs };
 }
 
 /** Half dial with five zones and a needle; (cx, cy) = hub, r = outer radius. Native shapes, so it stays editable. */
@@ -304,7 +337,7 @@ function barometer(slide, cx, cy, r, t, name) {
   slide.addShape('ellipse', { x: cx - hub / 2, y: cy - hub / 2, w: hub, h: hub, fill: { color: NEEDLE }, line: { color: NEEDLE, width: 0 }, objectName: `${name} · trend hub` });
 }
 
-const trendNote = (t, base) => (!t || !base ? '' : t.missing ? `no value in ${snapshotName(base)} to compare` : `${t.full} vs ${snapshotName(base)} — ${t.word}`);
+const trendNote = (t, base) => (!t || !base ? '' : t.missing ? (base.previous ? `no value for the ${t.vs} to compare` : `no value in ${t.vs} to compare`) : `${t.full} vs ${t.vs} — ${t.word}`);
 
 function layout(pptx, project) {
   pptx.defineSlideMaster({
@@ -334,7 +367,8 @@ function gridFor(n) {
 // Tall tiles (1–3 KPIs on the slide) also list the first facts.
 const TILE_GAUGE = 0.8; // width of the barometer block on a tile (dial + change below)
 
-function overviewCard(slide, { kpi, result: raw, trend }, view, x, y, w, h, nameRows) {
+function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, nameRows) {
+  const { view, week, base } = deck;
   const r = pickView(raw, view);
   const hd = r?.headline;
   slide.addShape('roundRect', { x, y, w, h, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 }, objectName: `Tile ${kpi.name}` });
@@ -348,13 +382,14 @@ function overviewCard(slide, { kpi, result: raw, trend }, view, x, y, w, h, name
     const gcx = ix + iw - TILE_GAUGE / 2;
     const gcy = y + 0.16 + r;
     barometer(slide, gcx, gcy, r, trend, kpi.name);
-    slide.addText(cut(trend.short, 12), { x: gcx - TILE_GAUGE / 2, y: gcy + 0.06, w: TILE_GAUGE, h: 0.2, fontFace: FONT, fontSize: 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
+    // against the previous week the change is already in the bottom row, so the dial is captioned with the verdict
+    slide.addText(cut(base?.previous ? trend.word : trend.short, 12), { x: gcx - TILE_GAUGE / 2, y: gcy + 0.06, w: TILE_GAUGE, h: 0.2, fontFace: FONT, fontSize: 10, bold: true, color: TREND_TONE[trend.tone] || C.text2, align: 'center', margin: 0, valign: 'top', isTextBox: true, objectName: `${kpi.name} · trend change` });
   }
   let cy = y + 0.14;
   slide.addText(cut(kpi.name, 60), { x: ix, y: cy, w: tw, h: 0.2 * nameRows + 0.04, fontFace: FONT, fontSize: 12, bold: true, color: C.text2, margin: 0, valign: 'top', isTextBox: true });
   cy += 0.2 * nameRows + 0.06;
   if (!r || r.status === 'error') {
-    slide.addText(!r ? 'Not calculated yet' : 'Calculation error — see the KPI slide', { x: ix, y: cy + 0.04, w: iw, h: 0.42, fontFace: FONT, fontSize: 12, color: r ? TONE.bad : C.text3, margin: 0, valign: 'top', isTextBox: true });
+    slide.addText(!r ? (week ? 'Not in this week’s snapshot' : 'Not calculated yet') : 'Calculation error — see the KPI slide', { x: ix, y: cy + 0.04, w: iw, h: 0.42, fontFace: FONT, fontSize: 12, color: r ? TONE.bad : C.text3, margin: 0, valign: 'top', isTextBox: true });
     if (r) pill(slide, 'error', ix, pillY);
     return;
   }
@@ -371,7 +406,7 @@ function overviewCard(slide, { kpi, result: raw, trend }, view, x, y, w, h, name
   const secV = hd?.secondary ? String(hd.secondary.value ?? '—') : '';
   let secL = hd?.secondary ? String(hd.secondary.label || '') : '';
   const secLen = () => (hd?.secondary ? secV.length + 1 + secL.length + 3 : 0);
-  let sub = subLabel(raw, hd, view);
+  let sub = subLabel(raw, hd, view, week?.week);
   if (sub.length + secLen() > perLine) sub = sub.replace(/\s*\([^)]*\)\s*$/, '');
   if (hd?.secondary && sub.length + secLen() > perLine) secL = cut(secL, Math.max(6, perLine - sub.length - secV.length - 4));
   if (sub.length + secLen() > perLine) sub = cut(sub, Math.max(8, perLine - secLen()));
@@ -408,11 +443,15 @@ function overviewCard(slide, { kpi, result: raw, trend }, view, x, y, w, h, name
   }
 }
 
-function addOverview(pptx, project, items, view, generatedAt, page, pages, base) {
+function addOverview(pptx, project, items, deck, page, pages) {
+  const { view, generatedAt, base, week } = deck;
   const slide = pptx.addSlide({ masterName: LAYOUT, sectionTitle: 'Overview' });
-  const period = deckPeriod(view, generatedAt);
+  const period = deckPeriod(view, generatedAt, week);
+  const vs = base ? (base.previous ? ` · progress vs ${view === 'week' ? 'previous week' : 'previous month'}` : ` · trend vs ${cut(snapshotName(base), 34)}`) : '';
   slide.addText(`KPI overview${pages > 1 ? ` (${page}/${pages})` : ''}`, { placeholder: 'title' });
-  slide.addText(`${cut(project.name, 50)} · ${view === 'week' ? 'Weekly' : 'Monthly'} · ${period.label} · calculated ${fmtWhen(generatedAt)}${base ? ` · trend vs ${cut(snapshotName(base), 34)}` : ''}`, { placeholder: 'subtitle' });
+  slide.addText(week
+    ? `${cut(project.name, 50)} · ${period.label}${vs}`
+    : `${cut(project.name, 50)} · ${view === 'week' ? 'Weekly' : 'Monthly'} · ${period.label} · calculated ${fmtWhen(generatedAt)}${vs}`, { placeholder: 'subtitle' });
   const { cols, rows } = gridFor(items.length);
   const gap = 0.25;
   const areaH = BOTTOM - TOP;
@@ -424,19 +463,19 @@ function addOverview(pptx, project, items, view, generatedAt, page, pages, base)
   items.forEach((it, i) => {
     const c = i % cols;
     const rr = Math.floor(i / cols);
-    overviewCard(slide, it, view, x0 + c * (cw + gap), TOP + rr * (ch + gap), cw, ch, nameRows);
+    overviewCard(slide, it, deck, x0 + c * (cw + gap), TOP + rr * (ch + gap), cw, ch, nameRows);
   });
   slide.addNotes([
     ...items.map(({ kpi, result, trend }) => {
       const r = pickView(result, view);
-      if (!r) return `${kpi.name}: not calculated yet.`;
+      if (!r) return `${kpi.name}: ${week ? `not in the snapshot of ${week.label}` : 'not calculated yet'}.`;
       if (r.status === 'error') return `${kpi.name}: error — ${r.error || ''}`;
       const hd = r.headline || {};
       const d = deltaText(hd.delta);
       const t = trendNote(trend, base);
-      return `${kpi.name}: ${hd.value ?? '—'}${unitText(hd.unit)} ${subLabel(result, hd, view)} — ${(STATUS_META[r.status] || STATUS_META.none).label}${d ? `; ${d.text}` : ''}${t ? `; trend ${t}` : ''}.`;
+      return `${kpi.name}: ${hd.value ?? '—'}${unitText(hd.unit)} ${subLabel(result, hd, view, week?.week)} — ${(STATUS_META[r.status] || STATUS_META.none).label}${d ? `; ${d.text}` : ''}${t ? `; trend ${t}` : ''}.`;
     }),
-    ...(base ? ['', `Barometer = the value now against ${snapshotName(base)}: left (red) worse, middle steady, right (green) better; blue dials are KPIs without a target direction (left falling, right rising).`] : []),
+    ...(base ? ['', `Barometer = the value ${week ? `of ${week.label}` : 'now'} against ${base.previous ? `the previous ${view}` : snapshotName(base)}: left (red) worse, middle steady, right (green) better; blue dials are KPIs without a target direction (left falling, right rising).`] : []),
   ].join('\n'));
 }
 
@@ -456,7 +495,8 @@ function addTable(slide, table, x, y, w, maxH) {
   return (table.rows || []).length > rows.length ? `First ${rows.length} of ${table.rows.length} rows` : null;
 }
 
-function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
+function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
+  const { view, base, week } = deck;
   const slide = pptx.addSlide({ masterName: LAYOUT, sectionTitle: 'KPI details' });
   const r = pickView(raw, view);
   const tpl = templateById(null, kpi.template);
@@ -469,7 +509,8 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
   if (!r || r.status === 'error') {
     slide.addShape('roundRect', { x: M, y: TOP, w: W - 2 * M, h: 1.3, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 } });
     if (r) pill(slide, 'error', M + 0.25, TOP + 0.25);
-    slide.addText(!r ? 'Not calculated yet — use ↻ Refresh data in reportOS, then build the slides again.' : cut(r.error || 'The calculation failed.', 300), {
+    const none = week ? `Not in the snapshot of ${week.label} — the KPI may have been added after it was taken.` : 'Not calculated yet — use ↻ Refresh data in reportOS, then build the slides again.';
+    slide.addText(!r ? none : cut(r.error || 'The calculation failed.', 300), {
       x: M + 0.25, y: TOP + (r ? 0.62 : 0.3), w: W - 2 * M - 0.5, h: 0.55, fontFace: FONT, fontSize: 14, color: r ? TONE.bad : C.text2, margin: 0, valign: 'top', isTextBox: true,
     });
     slide.addNotes(notes.join('\n'));
@@ -484,13 +525,15 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
   const IW = LW - 0.44;
   const d = deltaText(hd.delta);
   const dLines = d ? Math.min(2, lines(d.text, 11, IW, true)) : 0;
-  const subText = fitLabel(subLabel(raw, hd, view), 11, IW, 2);
+  const subText = fitLabel(subLabel(raw, hd, view, week?.week), 11, IW, 2);
   const sLines = subText ? Math.min(2, lines(subText, 11, IW)) : 0;
   const second = hd.secondary ? `${hd.secondary.value ?? '—'} ${hd.secondary.label || ''}` : '';
   const secLines = second ? Math.min(2, lines(second, 11, IW)) : 0;
   const gauge = trend && !trend.missing;
   const tNote = trendNote(trend, base);
-  const tLines = tNote ? Math.min(2, lines(`Trend: ${tNote}`, 10, IW)) : 0;
+  // against the previous week the change line above already says it; the card only keeps the dial
+  const tCard = base?.previous && !trend?.missing ? '' : tNote;
+  const tLines = tCard ? Math.min(2, lines(`Trend: ${tCard}`, 10, IW)) : 0;
   const cardH = 0.16 + 0.27 + 0.08 + 0.62 + (sLines ? 0.19 * sLines + 0.04 : 0) + (d ? 0.19 * dLines + 0.04 : 0) + (secLines ? 0.19 * secLines + 0.04 : 0) + (tLines ? 0.17 * tLines + 0.06 : 0) + 0.14;
   slide.addShape('roundRect', { x: LX, y: TOP, w: LW, h: cardH, rectRadius: 0.1, fill: { color: C.card }, line: { color: C.card, width: 0 }, objectName: 'Headline' });
   // barometer at the top right of the card (dial, change, verdict); the value makes room for it
@@ -527,10 +570,10 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
     ], { x: IX, y: cy, w: IW, h: 0.19 * secLines + 0.03, fontFace: FONT, fontSize: 11, margin: 0, valign: 'top', isTextBox: true });
     cy += 0.19 * secLines + 0.04;
   }
-  if (tNote) {
+  if (tCard) {
     slide.addText([
       { text: 'Trend: ', options: { color: C.text3 } },
-      { text: tNote, options: { color: trend.missing ? C.text3 : C.text2 } },
+      { text: tCard, options: { color: trend.missing ? C.text3 : C.text2 } },
     ], { x: IX, y: cy + 0.02, w: IW, h: 0.17 * tLines + 0.04, fontFace: FONT, fontSize: 10, margin: 0, valign: 'top', isTextBox: true });
   }
 
@@ -600,28 +643,37 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, view, base) {
 // ---------- deck ----------
 
 /**
- * @param items [{ kpi, result, conn }] in slide order (result = the KPI's entry of latest.json, conn = { type, name } or null)
- * @param trendBase a saved snapshot (index entry) → a trend barometer on every tile and KPI slide; null = none
+ * @param items [{ kpi, result, conn }] in slide order (result = the KPI's entry of the week snapshot's results or of
+ *   latest.json, conn = { type, name } or null)
+ * @param week the finished week the results are of (week snapshot's period { from, to, week, label }) → texts and file
+ *   name name that week ("in week 50"); null = live values (latest.json)
+ * @param trendBase a saved snapshot (index entry), or PREVIOUS (each KPI against its own previous week) → a trend
+ *   barometer on every tile and KPI slide; null = none
  * @returns a pptxgenjs presentation — call writeFile({ fileName }) in the browser.
  */
-export async function buildKpiDeck({ project, items: plain, view = 'week', generatedAt = null, trendBase = null }) {
-  const items = plain.map((it) => ({ ...it, trend: trendOf(it.kpi.id, view, it.result, trendBase) }));
+export async function buildKpiDeck({ project, items: plain, view = 'week', generatedAt = null, trendBase = null, week = null }) {
+  if (week) view = 'week';
+  const items = plain.map((it) => {
+    const result = forWeek(it.result, week?.week);
+    return { ...it, result, trend: trendOf(it.kpi.id, view, result, trendBase) };
+  });
+  const deck = { view, generatedAt, base: trendBase, week };
   const { default: PptxGenJS } = await import('pptxgenjs');
   const pptx = new PptxGenJS();
   pptx.layout = 'LAYOUT_16x9';
   pptx.theme = { headFontFace: FONT, bodyFontFace: FONT };
   pptx.author = 'reportOS';
   pptx.title = `${project.name || project.id} — KPI slides`;
-  pptx.subject = `${view === 'week' ? 'Weekly' : 'Monthly'} KPIs, ${deckPeriod(view, generatedAt).label}`;
+  pptx.subject = `${view === 'week' ? 'Weekly' : 'Monthly'} KPIs, ${deckPeriod(view, generatedAt, week).label}`;
   layout(pptx, project);
 
   pptx.addSection({ title: 'Overview' });
   const pages = Math.max(1, Math.ceil(items.length / overviewPerSlide(!!trendBase)));
   const per = Math.ceil(items.length / pages) || 1;
-  for (let p = 0; p < pages; p++) addOverview(pptx, project, items.slice(p * per, (p + 1) * per), view, generatedAt, p + 1, pages, trendBase);
+  for (let p = 0; p < pages; p++) addOverview(pptx, project, items.slice(p * per, (p + 1) * per), deck, p + 1, pages);
 
   pptx.addSection({ title: 'KPI details' });
-  items.forEach((it) => addKpiSlide(pptx, it, view, trendBase));
+  items.forEach((it) => addKpiSlide(pptx, it, deck));
   return pptx;
 }
 
@@ -644,7 +696,7 @@ export async function packDeck(pptx, type = 'blob') {
 /** Builds the deck and starts the download in the browser; resolves with the file name. */
 export async function downloadKpiDeck(args) {
   const pptx = await buildKpiDeck(args);
-  const fileName = deckFileName(args.project, args.view, args.generatedAt);
+  const fileName = deckFileName(args.project, args.week ? 'week' : args.view, args.generatedAt, args.week || null);
   const blob = await packDeck(pptx, 'blob');
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');

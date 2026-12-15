@@ -34,6 +34,34 @@ export function isoWeek(d = new Date()) {
 }
 export const defaultLabel = (d = new Date()) => `Week ${isoWeek(d)} report`;
 
+// ---------- week snapshots ----------
+// The snapshot run (report-os-data collect.yml MODE=snapshot: Tuesdays automatically, or "Save last week's snapshot" in
+// the slides dialog) computes the KPIs of the last finished week as of its Sunday and stores asOf + period, and the full
+// results (charts, tables) in saved/<id>.results.json. Snapshots saved by hand hold the values of their moment instead.
+
+/** A snapshot of a whole finished week (has the week's full results for the slides). */
+export const isWeekSnapshot = (s) => !!(s?.asOf && s.period?.label);
+
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const shiftDay = (day, n) => { const t = new Date(`${day}T00:00:00Z`); t.setUTCDate(t.getUTCDate() + n); return t.toISOString().slice(0, 10); };
+/** Today (YYYY-MM-DD) in Warsaw — the jobs' calendar. */
+export const warsawToday = (d = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(d);
+
+/**
+ * The last finished week (Mon–Sun) before a YYYY-MM-DD day (on a Sunday: the week before) — identical to the job's
+ * finishedWeek in report-os-data .github/scripts/lib/snapshots.mjs. → { asOf, from, to, week, label: "Week 50 · 7–13 Dec 2026" }
+ */
+export function finishedWeek(day = warsawToday()) {
+  const dow = new Date(`${day}T00:00:00Z`).getUTCDay() || 7;
+  const to = shiftDay(day, -dow);
+  const from = shiftDay(to, -6);
+  const d = (x) => Number(x.slice(8));
+  const m = (x) => MON[Number(x.slice(5, 7)) - 1];
+  const span = from.slice(0, 7) === to.slice(0, 7) ? `${d(from)}–${d(to)} ${m(to)}` : `${d(from)} ${m(from)}–${d(to)} ${m(to)}`;
+  const week = isoWeek(new Date(`${to}T12:00:00`));
+  return { asOf: to, from, to, week, label: `Week ${week} · ${span} ${to.slice(0, 4)}` };
+}
+
 /** All KPI values of a project as they are now (latest calculation) → a snapshot. */
 export function buildSnapshot(project, latest, { id, label, takenAt } = {}) {
   const results = new Map((latest?.kpis || []).map((r) => [r.id, r]));
@@ -99,13 +127,35 @@ export function fmtChange(c) {
   return `${sign}${Math.abs(c.diff).toLocaleString()}${unit}${pct}`;
 }
 
-/** Demo history for the local demo store: four earlier weekly snapshots around the current values. */
+/** Demo: the full results of a demo week snapshot — the current results with the snapshot's headline values and status. */
+export function demoWeekResults(latest, snap) {
+  const vals = new Map((snap.kpis || []).map((k) => [k.id, k]));
+  return {
+    version: 1, id: snap.id, asOf: snap.asOf, period: snap.period, generatedAt: snap.computedAt,
+    kpis: (latest?.kpis || []).map((r) => {
+      const c = structuredClone(r);
+      for (const v of VIEWS) {
+        const x = c.views?.[v];
+        const s = vals.get(r.id)?.[v];
+        if (x?.headline && s && typeof s.value === 'number') { x.headline.value = s.value; x.status = s.status; }
+      }
+      return c;
+    }),
+  };
+}
+
+/**
+ * Demo history for the local demo store: four earlier weekly snapshots around the current values — the first one saved
+ * by hand, the others week snapshots (asOf + period) like the Tuesday run. The last finished week is left out, so the
+ * slides dialog offers "Save last week's snapshot".
+ */
 export function demoSnapshots(project, latest) {
   if (!latest) return [];
   const now = buildSnapshot(project, latest, { label: 'now' });
   const factors = [[1.18, 1.1], [1.07, 1.05], [0.94, 0.98], [1.06, 1.03]];
   return factors.map(([fw, fm], i) => {
     const d = new Date(Date.now() - (factors.length - i) * 7 * 86400000);
+    const wk = i > 0 ? finishedWeek(warsawToday(d)) : null;
     const scale = (vals, f, k) => {
       if (!vals || typeof vals.value !== 'number') return vals;
       const odd = k % 3 === 0 ? 2 - f : f; // not every KPI moves the same way
@@ -119,7 +169,8 @@ export function demoSnapshots(project, latest) {
       id: `demo${i}`,
       takenAt: d.toISOString(),
       computedAt: d.toISOString(),
-      label: defaultLabel(d),
+      label: wk ? `Week ${wk.week} · automatic` : defaultLabel(d),
+      ...(wk ? { auto: true, asOf: wk.asOf, period: { from: wk.from, to: wk.to, week: wk.week, label: wk.label } } : {}),
       kpis: now.kpis.map((k, ki) => ({ ...k, week: scale(k.week, fw, ki), month: scale(k.month, fm, ki) })),
     };
   });

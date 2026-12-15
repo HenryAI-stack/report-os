@@ -167,6 +167,7 @@ export async function runCollect(project, onStatus = () => {}) {
 // snapshots/<project>/saved/index-<year>-q<n>.json — that quarter's snapshots without facts (for comparisons and trends);
 //   one file per quarter keeps every file far below the 1 MB the GitHub contents API returns (≈ 4 KB per snapshot), so there is no limit
 // snapshots/<project>/saved/<id>.json         — one full snapshot (facts included), read when its details are opened
+// snapshots/<project>/saved/<id>.results.json — week snapshots only (snapshot run): the week's full KPI results, for the slides
 
 const SAVED_DIR = (projectId) => `snapshots/${projectId}/saved`;
 const SHARD = /^index(-\d{4}-q[1-4])?\.json$/; // index.json = first version (single file), still read
@@ -215,6 +216,58 @@ export async function loadSavedSnapshot(projectId, id) {
   }
 }
 
+/** Full KPI results (charts, tables) of a week snapshot (saved/<id>.results.json), or null when the snapshot has none. */
+export async function loadSnapshotResults(projectId, id) {
+  if (useMemory()) {
+    const m = memSaved(projectId);
+    if (m.results?.has(id)) return structuredClone(m.results.get(id));
+    const snap = m.full.get(id);
+    if (!snap?.asOf) return null;
+    const { demoWeekResults } = await import('./snapshots.js');
+    return demoWeekResults(memorySnapshots.get(projectId), snap);
+  }
+  try {
+    return (await gh.readJson(`${SAVED_DIR(projectId)}/${id}.results.json`)).data;
+  } catch (e) {
+    if (e.status === 404) return null;
+    throw e;
+  }
+}
+
+/**
+ * Saves the snapshot of the last finished week now (collect.yml MODE=snapshot for this project: KPIs computed as of
+ * that week's Sunday, values + charts). Resolves with the run result { ok, snapshotId, label, week, … }.
+ */
+export async function runWeekSnapshot(project, onStatus = () => {}) {
+  const requestId = Math.random().toString(36).slice(2, 10);
+  onStatus('dispatching');
+  if (useMemory()) {
+    await sleep(600); onStatus('queued'); await sleep(800); onStatus('in_progress'); await sleep(1000);
+    const { buildSnapshot, finishedWeek, demoWeekResults } = await import('./snapshots.js');
+    const latest = memorySnapshots.get(project.id);
+    const wk = finishedWeek();
+    const snap = {
+      ...buildSnapshot(project, latest, { label: `Week ${wk.week}` }),
+      asOf: wk.asOf, period: { from: wk.from, to: wk.to, week: wk.week, label: wk.label },
+    };
+    await loadSavedSnapshots(project); // demo history first, so it isn't replaced
+    await addSavedSnapshot(project, snap);
+    const m = memSaved(project.id);
+    m.results = m.results || new Map();
+    m.results.set(snap.id, demoWeekResults(latest, snap));
+    return { requestId, ok: true, snapshotId: snap.id, label: snap.label, asOf: wk.asOf, week: wk.label };
+  }
+  try {
+    await gh.dispatchWorkflow(COLLECT_WORKFLOW, { project_id: project.id, request_id: requestId, mode: 'snapshot' });
+  } catch (e) {
+    if (e.status === 404) throw new Error('Collect workflow not found in report-os-data (or the token lacks Actions: write).');
+    throw e;
+  }
+  const res = await waitForResult({ workflow: COLLECT_WORKFLOW, path: `snapshots/${project.id}/snapshot-run.json`, requestId, onStatus, label: 'snapshot', timeoutMs: 15 * 60 * 1000 });
+  if (!res.ok) throw new Error(res.error || 'The snapshot run failed.');
+  return res;
+}
+
 /** Read–change–write of one index file (change returns null = nothing to write); retried when another device wrote it in between. */
 async function updateShard(projectId, file, change, message) {
   const path = `${SAVED_DIR(projectId)}/${file}`;
@@ -259,17 +312,21 @@ export async function removeSavedSnapshot(project, id) {
   if (useMemory()) {
     const m = memSaved(project.id);
     m.full.delete(id);
+    m.results?.delete(id);
     m.index = (m.index || []).filter((s) => s.id !== id);
     return structuredClone(m.index);
   }
   for (const f of await savedShards(project.id)) {
     await updateShard(project.id, f, (list) => (list.some((s) => s.id === id) ? list.filter((s) => s.id !== id) : null), `Delete KPI snapshot ${project.id}`);
   }
-  try {
-    const { sha } = await gh.readJson(`${SAVED_DIR(project.id)}/${id}.json`);
-    await gh.deleteFile(`${SAVED_DIR(project.id)}/${id}.json`, sha, `Delete KPI snapshot ${project.id}`);
-  } catch (e) {
-    if (e.status !== 404) throw e;
+  // full file, and the week's results if it is a week snapshot
+  for (const file of [`${id}.json`, `${id}.results.json`]) {
+    try {
+      const { sha } = await gh.readJson(`${SAVED_DIR(project.id)}/${file}`);
+      await gh.deleteFile(`${SAVED_DIR(project.id)}/${file}`, sha, `Delete KPI snapshot ${project.id}`);
+    } catch (e) {
+      if (e.status !== 404) throw e;
+    }
   }
   return loadSavedSnapshots(project);
 }

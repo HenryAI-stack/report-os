@@ -772,6 +772,12 @@ span.kpi-star { cursor: inherit; }
 .slides-opts { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
 .slides-opts + .notice { margin-bottom: 14px; }
 .slides-trend { display: grid; gap: 6px; margin-bottom: 14px; max-width: 420px; }
+.notice.slides-save { margin-bottom: 14px; }
+.slides-save { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 14px; }
+.slides-save > span:first-child { flex: 1 1 260px; }
+.slides-save .slides-run { margin: 0; color: inherit; }
+.slides-save .error-text { flex-basis: 100%; }
+.slides-src { margin: -6px 0 14px; }
 .slides-trend-val { color: var(--text-2); font-variant-numeric: tabular-nums; }
 .slides-trend-val.trend-good { color: var(--good); }
 .slides-trend-val.trend-bad { color: var(--bad); }
