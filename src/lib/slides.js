@@ -6,6 +6,7 @@
 
 import { STATUS_META, templateById } from './kpis.js';
 import { compareKpi, fmtChange, isoWeek } from './snapshots.js';
+import { periodText } from './periods.js';
 
 const W = 10; // LAYOUT_16x9: 10 × 5.625 in
 const M = 0.5;
@@ -60,8 +61,12 @@ function fitLabel(text, pt, widthIn, maxLines = 1) {
 
 const fmtWhen = (iso) => (iso ? new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '');
 
-/** Same wording as the tile: "this week" / "this month" ("week 50" for a finished week) unless the KPI names its own period. */
-function subLabel(raw, h, view, wk = null) {
+/**
+ * Same wording as the tile: the period as dates when the result has a range ("Week 51 · 14–20 Dec 2026"), else (older
+ * results) "this week" / "this month" ("week 50" for a finished week) unless the KPI names its own period.
+ */
+function subLabel(raw, h, view, wk = null, range = null) {
+  if (range) return periodText(range);
   if (raw?.views && (!h?.label || /this (week|month)/.test(h.label) || (wk && h.label.includes(`week ${wk}`)))) return wk ? `week ${wk}` : view === 'week' ? 'this week' : 'this month';
   return h?.label || '';
 }
@@ -406,7 +411,7 @@ function overviewCard(slide, { kpi, result: raw, trend }, deck, x, y, w, h, name
   const secV = hd?.secondary ? String(hd.secondary.value ?? '—') : '';
   let secL = hd?.secondary ? String(hd.secondary.label || '') : '';
   const secLen = () => (hd?.secondary ? secV.length + 1 + secL.length + 3 : 0);
-  let sub = subLabel(raw, hd, view, week?.week);
+  let sub = subLabel(raw, hd, view, week?.week, r.range);
   if (sub.length + secLen() > perLine) sub = sub.replace(/\s*\([^)]*\)\s*$/, '');
   if (hd?.secondary && sub.length + secLen() > perLine) secL = cut(secL, Math.max(6, perLine - sub.length - secV.length - 4));
   if (sub.length + secLen() > perLine) sub = cut(sub, Math.max(8, perLine - secLen()));
@@ -473,7 +478,7 @@ function addOverview(pptx, project, items, deck, page, pages) {
       const hd = r.headline || {};
       const d = deltaText(hd.delta);
       const t = trendNote(trend, base);
-      return `${kpi.name}: ${hd.value ?? '—'}${unitText(hd.unit)} ${subLabel(result, hd, view, week?.week)} — ${(STATUS_META[r.status] || STATUS_META.none).label}${d ? `; ${d.text}` : ''}${t ? `; trend ${t}` : ''}.`;
+      return `${kpi.name}: ${hd.value ?? '—'}${unitText(hd.unit)} ${subLabel(result, hd, view, week?.week, r.range)} — ${(STATUS_META[r.status] || STATUS_META.none).label}${d ? `; ${d.text}` : ''}${t ? `; trend ${t}` : ''}.`;
     }),
     ...(base ? ['', `Barometer = the value ${week ? `of ${week.label}` : 'now'} against ${base.previous ? `the previous ${view}` : snapshotName(base)}: left (red) worse, middle steady, right (green) better; blue dials are KPIs without a target direction (left falling, right rising).`] : []),
   ].join('\n'));
@@ -525,7 +530,7 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
   const IW = LW - 0.44;
   const d = deltaText(hd.delta);
   const dLines = d ? Math.min(2, lines(d.text, 11, IW, true)) : 0;
-  const subText = fitLabel(subLabel(raw, hd, view, week?.week), 11, IW, 2);
+  const subText = fitLabel(subLabel(raw, hd, view, week?.week, r.range), 11, IW, 2);
   const sLines = subText ? Math.min(2, lines(subText, 11, IW)) : 0;
   const second = hd.secondary ? `${hd.secondary.value ?? '—'} ${hd.secondary.label || ''}` : '';
   const secLines = second ? Math.min(2, lines(second, 11, IW)) : 0;

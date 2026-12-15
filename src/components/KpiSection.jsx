@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { loadSnapshot, runCollect } from '../lib/store.js';
+import { periodHint, periodText } from '../lib/periods.js';
 import { STATUS_META, templateById } from '../lib/kpis.js';
 import { logoFor } from '../lib/logos.js';
 import { connectorById } from '../lib/catalog.js';
@@ -408,7 +409,9 @@ function KpiTile({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               <span className="kpi-tile-value">{fmtValue(h)}</span>
               <span className="kpi-unit">{fmtUnit(h).trim()}</span>
             </span>
-            <span className="kpi-tile-sub">{raw?.views && (!h?.label || /this (week|month)/.test(h.label)) ? (view === 'week' ? 'this week' : 'this month') : h?.label}</span>
+            <span className="kpi-tile-sub" title={result.range ? `${periodText(result.range)} — ${periodHint(result.range)}` : undefined}>
+              {result.range ? periodText(result.range) : raw?.views && (!h?.label || /this (week|month)/.test(h.label)) ? (view === 'week' ? 'this week' : 'this month') : h?.label}
+            </span>
             {h?.secondary && <span className="kpi-tile-second"><strong>{fmtValue(h.secondary)}</strong> {h.secondary.label}</span>}
             <span className="kpi-tile-meta">
               <span className={`pill ${st.cls}`}><span aria-hidden="true">{st.icon}</span>&nbsp;{st.label}</span>
@@ -494,6 +497,12 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
                   <span className="kpi-value">{h.value ?? '—'}</span>
                   <span className="kpi-unit">{h.unit === '%' ? '%' : h.unit}</span>
                   <div className="muted small">{h.label}</div>
+                  {result.range && (
+                    <div className="kpi-range small">
+                      <strong>{periodText(result.range)}</strong>
+                      {periodHint(result.range) && <span className="muted"> — {periodHint(result.range)}</span>}
+                    </div>
+                  )}
                   <DeltaBadge d={h.delta} />
                 </div>
               )}
