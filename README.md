@@ -61,4 +61,4 @@ VITE_DEV_BYPASS=1 npm run dev     # skips login, uses an in-memory demo store (d
 - [x] PowerPoint slides of the starred KPIs (☆ on each tile): overview slide + one slide per KPI with native, editable charts
       (`src/lib/slides.js`, pptxgenjs in the browser, loaded only when the slides are built). Default source = the last
       finished week from the weekly snapshot (values + charts as of that Sunday), progress against the previous week;
-      "Save week N now" in the dialog takes that snapshot when the Tuesday run hasn't happened yet
+      "Save week N now" in the dialog takes that snapshot when the Monday run hasn't happened yet

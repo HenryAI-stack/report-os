@@ -47,8 +47,8 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
     setAutoSaving(true);
     try {
       await api.save(
-        { ...project, autoSnapshot: { enabled: !autoOn, weekday: 2, time: '08:00', timezone: 'Europe/Warsaw', changedAt: new Date().toISOString() } },
-        autoOn ? 'Automatic snapshot switched off' : 'Automatic snapshot on — every Tuesday at 08:00',
+        { ...project, autoSnapshot: { enabled: !autoOn, weekday: 1, time: '08:00', timezone: 'Europe/Warsaw', changedAt: new Date().toISOString() } },
+        autoOn ? 'Automatic snapshot switched off' : 'Automatic snapshot on — every Monday at 08:00',
       );
     } catch { /* the app shows the error */ }
     setAutoSaving(false);
@@ -163,7 +163,7 @@ export default function SnapshotModal({ project, latest, view: initialView, conn
           <strong>Automatic weekly snapshot</strong>
           <span className="muted small block">
             {autoOn
-              ? 'On — every Tuesday at 08:00 (Warsaw). The KPIs are recalculated first, so the snapshot has that morning’s values.'
+              ? 'On — every Monday at 08:00 (Warsaw), for the week that just ended (Monday to Sunday, values and charts as of that Sunday). GitHub often starts it a few hours late.'
               : 'Off — snapshots are only saved when you press “Save snapshot”.'}
           </span>
         </span>

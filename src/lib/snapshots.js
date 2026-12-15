@@ -35,7 +35,7 @@ export function isoWeek(d = new Date()) {
 export const defaultLabel = (d = new Date()) => `Week ${isoWeek(d)} report`;
 
 // ---------- week snapshots ----------
-// The snapshot run (report-os-data collect.yml MODE=snapshot: Tuesdays automatically, or "Save last week's snapshot" in
+// The snapshot run (report-os-data collect.yml MODE=snapshot: Mondays 08:00 automatically, or "Save last week's snapshot" in
 // the slides dialog) computes the KPIs of the last finished week as of its Sunday and stores asOf + period, and the full
 // results (charts, tables) in saved/<id>.results.json. Snapshots saved by hand hold the values of their moment instead.
 
@@ -146,7 +146,7 @@ export function demoWeekResults(latest, snap) {
 
 /**
  * Demo history for the local demo store: four earlier weekly snapshots around the current values — the first one saved
- * by hand, the others week snapshots (asOf + period) like the Tuesday run. The last finished week is left out, so the
+ * by hand, the others week snapshots (asOf + period) like the Monday run. The last finished week is left out, so the
  * slides dialog offers "Save last week's snapshot".
  */
 export function demoSnapshots(project, latest) {

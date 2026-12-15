@@ -23,7 +23,7 @@ const byWeek = (a, b) => b.asOf.localeCompare(a.asOf) || b.takenAt.localeCompare
 
 /**
  * PowerPoint slides for the starred KPIs: overview slide first, then one slide per KPI (lib/slides.js).
- * Values: a finished week from a week snapshot (default: the newest one — the Tuesday snapshot of last week), or the
+ * Values: a finished week from a week snapshot (default: the newest one — the Monday snapshot of last week), or the
  * live values (latest calculation). Progress: every KPI against its previous week (default), a saved snapshot, or none.
  * items = [{ kpi, result, conn }] in tile order, result = live value.
  */
@@ -149,7 +149,7 @@ export default function SlidesModal({ project, items: liveItems, latest, view: i
       {snaps !== null && !haveLastWeek && (
         <div className="notice warn small slides-save">
           <span>
-            {lastWeek.label} isn’t saved yet{weeks.length ? '' : ' — no finished week is saved so far'}. The automatic snapshot runs on Tuesdays,
+            {lastWeek.label} isn’t saved yet{weeks.length ? '' : ' — no finished week is saved so far'}. The automatic snapshot runs on Mondays at 08:00,
             but GitHub often starts it hours late.
           </span>
           {run && run.state !== 'error'
