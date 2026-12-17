@@ -149,7 +149,7 @@ KPI_TEMPLATES.logicmonitor = [
 KPI_TEMPLATES['servicenow-report'] = [
   {
     id: 'sn-mi-count', name: 'Major Incidents',
-    description: 'Major Incidents per week or month by priority, plus how many candidates were proposed and rejected.',
+    description: 'Major Incidents per week or month by priority, plus how many candidates were proposed and rejected — counted in the week or month the incident was opened, also when it was promoted later.',
     charts: [{ id: 'columns', label: 'Columns per week / month' }, { id: 'table', label: 'Table only' }],
     options: [{ key: 'maxPerPeriod', label: 'Red above … Major Incidents per week / month (optional)', type: 'number', default: '', min: 0, max: 1000 }, ...viewFields],
   },
@@ -194,13 +194,13 @@ KPI_TEMPLATES['servicenow-report'] = [
   },
   {
     id: 'sn-mi-overview', name: 'Major Incident overview',
-    description: 'Every Major Incident of the last finished month (Monthly) or week (Weekly), with the month or week named on the tile: count, priorities, durations, services and rejected candidates. One bar per incident, split into opened → proposed → promoted → resolved, with the total and the four times.',
+    description: 'Every Major Incident opened in the last finished month (Monthly) or week (Weekly), also when it was promoted later, with the month or week named on the tile: count, priorities, durations, services and rejected candidates. One bar per incident, split into opened → proposed → promoted → resolved, with the total and the four times.',
     charts: [{ id: 'stacked', label: 'Bar per incident' }, { id: 'table', label: 'Table only' }],
     options: [],
   },
   {
     id: 'sn-mi-month', name: 'Major Incident overview — last month',
-    description: 'Every Major Incident created in the last full month (by the incident’s Created time, so one proposed or promoted after the month ended still counts), whatever the Weekly/Monthly toggle shows: count, priorities, durations and services, one bar per incident (opened → proposed → promoted → resolved), and a table of all the month’s Major Incidents with their opened, proposed, promoted and resolved times. Moves on to the month just finished on the 1st.',
+    description: 'Every Major Incident opened in the last full month (by the incident’s Opened time, so one proposed or promoted after the month ended still counts), whatever the Weekly/Monthly toggle shows: count, priorities, durations and services, one bar per incident (opened → proposed → promoted → resolved), and a table of all the month’s Major Incidents with their opened, proposed, promoted and resolved times. Moves on to the month just finished on the 1st.',
     charts: [{ id: 'stacked', label: 'Bar per incident' }, { id: 'table', label: 'Table only' }],
     options: [],
   },
