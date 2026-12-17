@@ -238,7 +238,7 @@ const MI_DEMO = [
   ['INC0000108', 'P2', 'Networking', 26, '16:00', null, '17:05', '17:42'],
 ];
 snDemo['sn-mi-overview'] =() => ({ status: 'info', headline: { value: 14, unit: 'incidents', label: 'Major Incidents in November 2026', delta: { value: 7, previous: 7, unit: '', better: 'down', label: 'vs October 2026' } },
-  facts: [{ label: 'P2', value: 12 }, { label: 'P3', value: 2 }, { label: 'Median time to resolve', value: '6.4 h' }, { label: 'Longest', value: '2.1 days (INC0000106 · Networking)' }, { label: 'Most affected service', value: 'Networking (5)' }, { label: 'Candidates proposed / rejected', value: '30 / 12' }],
+  facts: [{ label: 'P2', value: 12 }, { label: 'P3', value: 2 }, { label: 'Median time to resolve', value: '6.4 h' }, { label: 'Longest', value: '2.1 days (INC0000106 · Networking)' }, { label: 'Most affected service', value: 'Networking (5)' }, { label: 'Candidates proposed in November 2026', value: '30: 13 promoted, 12 rejected, 1 promoted in a later month, 2 closed without decision, 1 canceled after promotion, 1 still proposed' }],
   chart: { kind: 'stacked', unit: 'h', hideZero: true, keys: MI_PHASES, title: 'Every Major Incident in November 2026 — opened → proposed → promoted → resolved (hours)', items: MI_DEMO.map(([label, prio, service, day, ...times]) => miDemoBar(label, prio, service, day, times)) },
   table: { columns: ['Number', 'Priority', 'Service', 'Time to resolve'], rows: [['INC0000104', 'P2', 'Networking', '3.2 h']] }, notes: ['Demo data.'], period: 'November 2026' });
 // the last full month, the same in both views: every incident of the month as the open table under the chart
@@ -253,6 +253,11 @@ snDemo['sn-mi-month'] = () => {
   return {
     ...rest,
     extra: { title: 'Major Incidents in November 2026', columns: ['Number', 'Short description', 'Priority', 'Service', 'Assignment group', 'Opened', 'Proposed', 'Promoted', 'Resolved', 'Time to resolve', 'Time in Proposed'], rows, empty: 'No Major Incidents in November 2026.' },
+    facts: r.facts.map((f) => (f.label.startsWith('Candidates proposed') ? { label: 'Candidates proposed in November 2026', value: '30: 13 promoted, 12 rejected, 1 promoted in a later month, 2 closed without decision, 1 canceled after promotion, 1 still proposed' } : f)),
+    extras: [{ title: 'Other candidates proposed in November 2026 — not promoted in November 2026, not rejected', columns: ['Number', 'Short description', 'Priority', 'Service', 'Proposed', 'What happened'], rows: [
+      ['INC0000111', 'Demo incident (SAP)', 'P2', 'SAP', '8 Nov 10:05', 'closed without decision — incident resolved 8 Nov 11:40 while still Proposed'],
+      ['INC0000112', 'Demo incident (Email)', 'P3', 'Email', '30 Nov 23:10', 'promoted 1 Dec 00:20 — counted in December 2026'],
+    ] }],
     notes: ['Demo data. Always the last full month — the same in the Weekly and the Monthly view.'],
     fixedPeriod: true,
   };

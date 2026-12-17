@@ -644,6 +644,13 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
               {result.extra.rows.length ? <DataTable columns={result.extra.columns} rows={result.extra.rows} /> : <p className="muted small">{result.extra.empty}</p>}
             </div>
           )}
+          {/* further lists under the first (sn-mi-month: the candidates neither in the table nor rejected) */}
+          {(result.extras || []).filter((x) => x?.rows?.length).map((x) => (
+            <div className="kpi-extra" key={x.title}>
+              <h4>{x.title}</h4>
+              <DataTable columns={x.columns} rows={x.rows} />
+            </div>
+          ))}
 
           <div className="kpi-foot">
             {/* only when there is a table behind it (sn-mi-month shows its incident table open, above) */}

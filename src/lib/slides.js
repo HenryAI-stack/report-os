@@ -737,8 +737,7 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
     notes.push(tipRows.map((it) => `${it.label}${it.valueLabel ? ` (${it.valueLabel})` : ''}: ${it.tip.map((t) => `${t.label} ${t.value}`).join(' · ')}`).join('\n'));
   }
   if (r.trend?.title && chart !== r.trend.chart) notes.push(`Trend (in reportOS): ${r.trend.title}${r.trend.note ? ` — ${r.trend.note}` : ''}`);
-  if (r.extra?.rows?.length) {
-    const ex = r.extra;
+  for (const ex of [r.extra, ...(r.extras || [])].filter((x) => x?.rows?.length)) {
     notes.push(`${ex.title}:\n${ex.rows.slice(0, 15).map((row) => row.map((c, i) => `${ex.columns[i]}: ${c}`).join(' · ')).join('\n')}${ex.rows.length > 15 ? `\n… ${ex.rows.length - 15} more` : ''}`);
   }
   (r.notes || []).forEach((n) => notes.push(n));
