@@ -252,15 +252,15 @@ snDemo['sn-mi-month'] = () => {
   const { table, ...rest } = r;
   return {
     ...rest,
-    headline: { ...r.headline, label: 'Major Incidents created in November 2026' },
-    chart: { ...r.chart, title: 'Every Major Incident created in November 2026 — opened → proposed → promoted → resolved (hours)' },
-    extra: { title: 'Major Incidents created in November 2026', columns: ['Number', 'Short description', 'Priority', 'Service', 'Assignment group', 'Created', 'Proposed', 'Promoted', 'Resolved', 'Time to resolve', 'Time in Proposed'], rows, empty: 'No Major Incidents created in November 2026.' },
-    facts: r.facts.map((f) => (f.label.startsWith('Candidates proposed') ? { label: 'Candidates created in November 2026', value: '30: 14 promoted, 12 rejected, 2 closed without decision, 1 canceled after promotion, 1 still proposed' } : f)),
-    extras: [{ title: 'Other candidates created in November 2026 — not promoted, not rejected', columns: ['Number', 'Short description', 'Priority', 'Service', 'Proposed', 'What happened'], rows: [
+    headline: { ...r.headline, label: 'Major Incidents opened in November 2026' },
+    chart: { ...r.chart, title: 'Every Major Incident opened in November 2026 — opened → proposed → promoted → resolved (hours)' },
+    extra: { title: 'Major Incidents opened in November 2026', columns: ['Number', 'Short description', 'Priority', 'Service', 'Assignment group', 'Opened', 'Proposed', 'Promoted', 'Resolved', 'Time to resolve', 'Time in Proposed'], rows, empty: 'No Major Incidents opened in November 2026.' },
+    facts: r.facts.map((f) => (f.label.startsWith('Candidates proposed') ? { label: 'Candidates opened in November 2026', value: '30: 14 promoted, 12 rejected, 2 closed without decision, 1 canceled after promotion, 1 still proposed' } : f)),
+    extras: [{ title: 'Other candidates opened in November 2026 — not promoted, not rejected', columns: ['Number', 'Short description', 'Priority', 'Service', 'Proposed', 'What happened'], rows: [
       ['INC0000111', 'Demo incident (SAP)', 'P2', 'SAP', '8 Nov 10:05', 'closed without decision — incident resolved 8 Nov 11:40 while still Proposed'],
       ['INC0000112', 'Demo incident (Email)', 'P3', 'Email', '27 Nov 14:20', 'still Proposed — no decision yet'],
     ] }],
-    notes: ['Demo data. Counted by the incident\'s Created time. Always the last full month — the same in the Weekly and the Monthly view.'],
+    notes: ['Demo data. Counted by the incident\'s Opened time. Always the last full month — the same in the Weekly and the Monthly view.'],
     fixedPeriod: true,
   };
 };
