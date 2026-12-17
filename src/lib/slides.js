@@ -722,9 +722,10 @@ function addKpiSlide(pptx, { kpi, result: raw, conn, trend }, deck) {
     opts.y = head(chartTitle);
     opts.h = BOTTOM - opts.y;
     slide.addChart(...spec);
-  } else if (r.table?.columns?.length) {
+  } else if (r.table?.columns?.length || r.extra?.rows?.length) {
+    // "Table only": the KPI's table, else its list (sn-mi-month keeps its incident table there)
     const ty = head(chartTitle);
-    more = addTable(slide, r.table, RX, ty, RW, BOTTOM - ty);
+    more = addTable(slide, r.table?.columns?.length ? r.table : r.extra, RX, ty, RW, BOTTOM - ty);
   } else {
     slide.addText('No chart for this KPI.', { x: RX, y: TOP, w: RW, h: 0.3, fontFace: FONT, fontSize: 12, color: C.text3, margin: 0, isTextBox: true });
   }

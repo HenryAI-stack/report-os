@@ -229,17 +229,34 @@ function miDemoBar(label, prio, service, day, [o, pp, pm, res]) {
     valueLabel: `${miDur(total)}${res ? '' : ' · open'} · ${prio} · ${service}`,
   };
 }
+// demo Major Incidents of November: number, priority, service, day, opened, proposed, promoted, resolved (HH:MM; null = not proposed / still open)
+const MI_DEMO = [
+  ['INC0000104', 'P2', 'Networking', 3, '09:00', '09:25', '09:55', '12:12'],
+  ['INC0000105', 'P2', 'SAP', 6, '13:10', '13:15', '14:40', '19:34'],
+  ['INC0000106', 'P1', 'Networking', 12, '07:00', null, '07:00', null],
+  ['INC0000107', 'P2', 'Email', 19, '10:30', '10:41', '11:02', '12:24'],
+  ['INC0000108', 'P2', 'Networking', 26, '16:00', null, '17:05', '17:42'],
+];
 snDemo['sn-mi-overview'] =() => ({ status: 'info', headline: { value: 14, unit: 'incidents', label: 'Major Incidents in November 2026', delta: { value: 7, previous: 7, unit: '', better: 'down', label: 'vs October 2026' } },
   facts: [{ label: 'P2', value: 12 }, { label: 'P3', value: 2 }, { label: 'Median time to resolve', value: '6.4 h' }, { label: 'Longest', value: '2.1 days (INC0000106 · Networking)' }, { label: 'Most affected service', value: 'Networking (5)' }, { label: 'Candidates proposed / rejected', value: '30 / 12' }],
-  chart: { kind: 'stacked', unit: 'h', hideZero: true, keys: MI_PHASES, title: 'Every Major Incident in November 2026 — opened → proposed → promoted → resolved (hours)', items: [
-    // number, priority, service, day, opened, proposed, promoted, resolved (HH:MM; null = not proposed / still open)
-    ['INC0000104', 'P2', 'Networking', 3, '09:00', '09:25', '09:55', '12:12'],
-    ['INC0000105', 'P2', 'SAP', 6, '13:10', '13:15', '14:40', '19:34'],
-    ['INC0000106', 'P1', 'Networking', 12, '07:00', null, '07:00', null],
-    ['INC0000107', 'P2', 'Email', 19, '10:30', '10:41', '11:02', '12:24'],
-    ['INC0000108', 'P2', 'Networking', 26, '16:00', null, '17:05', '17:42'],
-  ].map(([label, prio, service, day, ...times]) => miDemoBar(label, prio, service, day, times)) },
+  chart: { kind: 'stacked', unit: 'h', hideZero: true, keys: MI_PHASES, title: 'Every Major Incident in November 2026 — opened → proposed → promoted → resolved (hours)', items: MI_DEMO.map(([label, prio, service, day, ...times]) => miDemoBar(label, prio, service, day, times)) },
   table: { columns: ['Number', 'Priority', 'Service', 'Time to resolve'], rows: [['INC0000104', 'P2', 'Networking', '3.2 h']] }, notes: ['Demo data.'], period: 'November 2026' });
+// the last full month, the same in both views: every incident of the month as the open table under the chart
+snDemo['sn-mi-month'] = () => {
+  const r = snDemo['sn-mi-overview']();
+  const hrs = (t) => Number(t.slice(0, 2)) + Number(t.slice(3)) / 60;
+  const rows = MI_DEMO.map(([num, prio, service, day, o, pp, pm, res]) => [
+    num, `Demo incident (${service})`, prio, service, 'Demo Ops', `${day} Nov ${o}`, pp ? `${day} Nov ${pp}` : '—', `${day} Nov ${pm}`,
+    res ? `${day} Nov ${res}` : 'still open', res ? miDur(hrs(res) - hrs(o)) : 'open for 40 h', pp ? `${Math.round((hrs(pm) - hrs(pp)) * 60)} min` : '—',
+  ]);
+  const { table, ...rest } = r;
+  return {
+    ...rest,
+    extra: { title: 'Major Incidents in November 2026', columns: ['Number', 'Short description', 'Priority', 'Service', 'Assignment group', 'Opened', 'Proposed', 'Promoted', 'Resolved', 'Time to resolve', 'Time in Proposed'], rows, empty: 'No Major Incidents in November 2026.' },
+    notes: ['Demo data. Always the last full month — the same in the Weekly and the Monthly view.'],
+    fixedPeriod: true,
+  };
+};
 
 // year counter by OPS center (counting from 1 Sep of the current year, like the 24/7 project's first year)
 // demo "OPS center links": invented names only; links of the demo project move them out of "Not matched"
@@ -285,8 +302,8 @@ export function demoSnapshot(project, requestId) {
       const base = { id: k.id, name: k.name, template: k.template, apiId: k.apiId, chart: k.chart, options: k.options };
       if (!fn) return { ...base, status: 'error', error: 'Unknown template (demo)' };
       const r = fn(k.options || {}, project);
-      // KPIs with their own period (year counter): the same in both views, as the job writes them
-      if (r.range) return { ...base, views: { week: r, month: structuredClone(r) }, source: `${(project.apis || []).find((a) => a.id === k.apiId)?.name || 'Demo'} (demo)` };
+      // KPIs with their own period (year counter, last full month): the same in both views, as the job writes them
+      if (r.range || r.fixedPeriod) return { ...base, views: { week: r, month: structuredClone(r) }, source: `${(project.apis || []).find((a) => a.id === k.apiId)?.name || 'Demo'} (demo)` };
       const week = { ...r, headline: { ...r.headline, label: `this week (demo)`, delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous week' } } };
       const lm = k.template.startsWith('lm-') || k.template.startsWith('sn-');
       const month = lm ? week && { ...r, headline: { ...r.headline, label: 'this month (demo)', delta: r.headline.delta && { ...r.headline.delta, label: 'vs previous month' } } }

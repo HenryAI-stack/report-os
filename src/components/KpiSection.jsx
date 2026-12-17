@@ -646,9 +646,12 @@ function KpiFull({ kpi, conn, result: raw, view, stale, loading, dim, onToggle, 
           )}
 
           <div className="kpi-foot">
-            <button className="btn ghost sm" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
-              {showTable ? 'Hide table' : 'Show table'}
-            </button>
+            {/* only when there is a table behind it (sn-mi-month shows its incident table open, above) */}
+            {(result.table || result.trend?.table) && (
+              <button className="btn ghost sm" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable}>
+                {showTable ? 'Hide table' : 'Show table'}
+              </button>
+            )}
             {(result.notes || []).length > 0 && <span className="muted small">{result.notes.join(' ')}</span>}
           </div>
           {showTable && result.table && <DataTable columns={result.table.columns} rows={result.table.rows} />}
