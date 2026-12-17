@@ -200,7 +200,7 @@ KPI_TEMPLATES['servicenow-report'] = [
   },
   {
     id: 'sn-mi-month', name: 'Major Incident overview — last month',
-    description: 'Every Major Incident of the last full month, whatever the Weekly/Monthly toggle shows: count, priorities, durations and services, one bar per incident (opened → proposed → promoted → resolved), and a table of all the month’s Major Incidents with their opened, proposed, promoted and resolved times. Moves on to the month just finished on the 1st.',
+    description: 'Every Major Incident created in the last full month (by the incident’s Created time, so one proposed or promoted after the month ended still counts), whatever the Weekly/Monthly toggle shows: count, priorities, durations and services, one bar per incident (opened → proposed → promoted → resolved), and a table of all the month’s Major Incidents with their opened, proposed, promoted and resolved times. Moves on to the month just finished on the 1st.',
     charts: [{ id: 'stacked', label: 'Bar per incident' }, { id: 'table', label: 'Table only' }],
     options: [],
   },
