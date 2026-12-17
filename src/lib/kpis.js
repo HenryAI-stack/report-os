@@ -155,13 +155,13 @@ KPI_TEMPLATES['servicenow-report'] = [
   },
   {
     id: 'sn-mi-year', name: 'Major Incidents this year',
-    description: 'A year counter of Major Incidents (1 January – 31 December, from 0 again every year), split by the OPS center that handled them — India, Poland, Mexico — with their flags. The center comes from PeopleOS: the person who promoted the incident, else the first PeopleOS person who wrote a work note after the promotion. Needs a PeopleOS connection in the project.',
+    description: 'A year counter of Major Incidents (1 January – 31 December, from 0 again every year), each counted on the day the incident was opened (also when it was promoted later), split by the OPS center that handled them — India, Poland, Mexico — with their flags. The center comes from PeopleOS: the person who promoted the incident, else the first PeopleOS person who wrote a work note after the promotion. Needs a PeopleOS connection in the project.',
     charts: [{ id: 'columns', label: 'Columns per month' }, { id: 'table', label: 'Table only' }],
     options: [{ key: 'startDate', label: 'Count from (optional)', type: 'date', default: '', help: 'Only for the first year: before this day nothing is counted. Every 1 January the count starts from 0 again.' }],
   },
   {
     id: 'sn-mi-rejected-year', name: 'Rejected MIM candidates this year',
-    description: 'A year counter of incidents proposed as Major Incident candidates and rejected (1 January – 31 December, from 0 again every year), split by the OPS center that handled them — India, Poland, Mexico — with their flags: shows the workload behind the candidates. The center comes from PeopleOS: the person who rejected the candidate, else the first PeopleOS person who wrote a work note after the proposal. Needs a PeopleOS connection and work notes in the ServiceNow report.',
+    description: 'A year counter of incidents proposed as Major Incident candidates and rejected (1 January – 31 December, from 0 again every year), each counted on the day the incident was opened, split by the OPS center that handled them — India, Poland, Mexico — with their flags: shows the workload behind the candidates. The center comes from PeopleOS: the person who rejected the candidate, else the first PeopleOS person who wrote a work note after the proposal. Needs a PeopleOS connection and work notes in the ServiceNow report.',
     charts: [{ id: 'columns', label: 'Columns per month' }, { id: 'table', label: 'Table only' }],
     options: [{ key: 'startDate', label: 'Count from (optional)', type: 'date', default: '', help: 'Only for the first year: before this day nothing is counted. Every 1 January the count starts from 0 again.' }],
   },
